@@ -49,9 +49,9 @@ Factures (`/platform/invoices`)
 
 ![Abonnements](captures/platform-subscriptions.png)
 
-- **Abonnements** : rattachement école ↔ offre, statut (essai, actif,
-  impayé, grâce, suspendu). La suspension/expédition bascule l'école en
-  lecture seule automatiquement.
+- **Abonnements** : rattachement école ↔ offre, cycle mensuel/annuel, statut (*Essai → Actif → Impayé → Grâce → Suspendu → Expiré / Résilié*), échéance et accès **Gérer** vers la fiche établissement.
+  - **Demandes de changement d'offre** : toute demande d'un établissement apparaît en attente et nécessite une validation explicite (**Approuver** ou **Refuser** — aucune activation automatique).
+  - **Cycle de vie** : les transitions sont appliquées automatiquement par la tâche planifiée ou à la demande via **Appliquer le cycle de vie (grâce/suspension/expiration)**. Un abonnement **Suspendu** bascule l'école en lecture seule (données conservées) ; **Expiré** ou **Résilié** coupe l'accès.
 - **Factures** : émission et suivi des factures plateforme.
 
 ## 5. Supervision
@@ -60,22 +60,29 @@ Factures (`/platform/invoices`)
 
 ![Supervision](captures/platform-monitoring.png)
 
-Vue santé : jobs en file (emails, SMS, purges), jobs en échec (DEAD —
-à rejouer), métriques de rétention. C'est votre tour de contrôle
-quotidienne.
+Écran de supervision **en lecture seule** affichant l'état et la latence de la base de données, la version et l'uptime de l'application, le volume d'audit sur 24 h et les erreurs récentes, les compteurs d'utilisation globale (établissements actifs, comptes, élèves, inscriptions, paiements, factures SaaS), la répartition des abonnements par statut, les migrations déployées et les 15 derniers événements d'audit plateforme.
 
-## 6. Autres entrées
+## 6. Automatisations
+
+**Menu :** Automatisations (`/platform/automations`)
+
+Suivi de la file de jobs PostgreSQL (en attente, en cours, terminés, `DEAD`), de l'état des canaux configurés (email, SMS, WhatsApp), des livraisons par canal (avec coût SMS cumulé), des jobs récents et des exécutions planifiées. Les comptes disposant du droit de gestion peuvent déclencher manuellement trois actions (chacune avec panneau de confirmation) :
+
+- **Exécuter les jobs dus** : force l'exécution immédiate des jobs en attente sans perturber le cron.
+- **Planifier le sweep SaaS** : planifie le passage quotidien (rappels d'abonnement, purge de rétention ; une seule exécution par jour).
+- **Purge de rétention** : supprime définitivement les données dont la durée de rétention est expirée (livraisons, notifications, anciens journaux d'audit, invitations et jobs terminés) sur tous les établissements — action irréversible demandant de saisir `PURGER` pour confirmer.
+
+## 7. Autres entrées
 
 | Menu | Fonction |
 |---|---|
 | Demandes | Demandes d'inscription publiques d'écoles prospects |
 | Administrateurs | Comptes de l'équipe plateforme |
-| Automatisations | Tâches planifiées (purges, rappels) |
 | Audit | Journal d'audit plateforme — qui a fait quoi, quand |
-| Assistance | Sessions d'assistance horodatées dans une école — **visibles par l'école** (bandeau) et tracées |
+| Assistance | Sessions d'assistance horodatées dans une école (motif obligatoire, email du responsable, durée max 72 h) — **visibles par l'école** (bandeau), tracées et sans contournement de permission |
 | Profil | Votre compte |
 
-## 7. Règles d'exploitation
+## 8. Règles d'exploitation
 
 - **Principe du moindre accès** : `/platform` ne lit pas les données
   métier des écoles ; l'assistance se fait par session dédiée, visible

@@ -297,7 +297,11 @@ Messagerie, Notifications
 - **Annonces** : publiez pour une audience (tous, parents, enseignants,
   classe) — visibles immédiatement dans les portails.
 - **Notifications** : centre personnel par utilisateur (« tout marquer
-  lu »).
+  lu ») et bouton **Préférences** (`/app/preferences`, réservé aux
+  utilisateurs ayant accès à `/app`) pour régler les canaux facultatifs
+  (email, SMS, WhatsApp) par sujet lorsqu'ils sont configurés. Les
+  consentements SMS/WhatsApp des parents sont gérés par l'établissement
+  sur la fiche parent (**Pédagogie → Parents**).
 - **Messagerie** (`/app/messages`) : échanges internes.
 - **Demandes parents** (`/app/demandes`) : file des demandes
   administratives émises par les familles, à traiter et répondre.

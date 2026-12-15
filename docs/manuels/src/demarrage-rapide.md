@@ -50,6 +50,16 @@ cloisonnement normal, pas un bug.
   publication, clôture — lisez avant de valider.
 - **En cas de refus 403** : votre rôle n'a pas cette permission ;
   contactez votre administrateur plutôt que le support.
+- **Notifications et préférences** : dans l'espace établissement, les
+  utilisateurs ayant accès à `/app` peuvent régler leurs canaux
+  facultatifs (email, SMS, WhatsApp) par sujet via le bouton
+  **Préférences** (`/app/preferences`) depuis **Pilotage → Notifications**
+  lorsque ces canaux sont configurés. Les profils parent (`/parent`),
+  élève (`/student`) et plateforme (`/platform`) n'utilisent pas
+  `/app/preferences` : les parents et élèves disposent d'un bandeau de
+  notifications non lues, et les consentements SMS/WhatsApp des parents
+  sont enregistrés par l'établissement sur la fiche parent
+  (**Pédagogie → Parents**).
 
 ## 5. Checklist de prise en main
 

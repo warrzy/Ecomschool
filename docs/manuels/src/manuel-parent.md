@@ -86,7 +86,9 @@ décision — plus besoin de vous déplacer pour un dossier papier.
 ## 4. Votre profil
 
 Onglet **Profil** : coordonnées modifiables (téléphone, adresse) —
-tenez-les à jour pour être joignable par l'école.
+tenez-les à jour pour être joignable par l'école. Les consentements
+SMS et WhatsApp sont enregistrés par l'établissement sur votre fiche
+parent (**Pédagogie → Parents**).
 
 ## 5. Sécurité de votre compte
 
