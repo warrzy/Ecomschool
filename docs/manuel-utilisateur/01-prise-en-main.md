@@ -47,9 +47,10 @@ Une entrée n'apparaît que si votre rôle dispose de la permission correspondan
 Les événements importants (bulletins publiés, absence enregistrée, paiement reçu, annonce…) génèrent des notifications :
 
 - dans l'espace établissement, menu **Pilotage → Notifications** ;
-- dans l'espace parent, un bandeau indique le nombre de notifications non lues, et l'onglet **Notifications** les liste.
+- dans l'espace parent, un bandeau indique le nombre de notifications non lues, et l'onglet **Notifications** les liste ;
+- dans l'espace élève, un bandeau affiche le nombre de notifications non lues.
 
-Chaque utilisateur peut régler ses canaux de réception dans **Préférences** (`/app/preferences`) lorsque l'établissement a activé des canaux complémentaires (email, SMS, WhatsApp).
+Dans l'espace établissement, les utilisateurs ayant accès à `/app` peuvent régler leurs canaux facultatifs (email, SMS, WhatsApp) par sujet depuis le bouton **Préférences** de **Pilotage → Notifications** (`/app/preferences`), lorsque ces canaux sont configurés. Les profils parent, élève et plateforme n'utilisent pas cette page : pour les parents, les consentements SMS et WhatsApp sont enregistrés par l'établissement sur la fiche du parent (**Pédagogie → Parents**).
 
 ## Créer un établissement (nouveau client)
 
