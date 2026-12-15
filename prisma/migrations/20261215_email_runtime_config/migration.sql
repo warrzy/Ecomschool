@@ -2,7 +2,7 @@
 CREATE TABLE "EmailRuntimeConfig" (
     "id" TEXT NOT NULL DEFAULT 'default',
     "sendingEnabled" BOOLEAN NOT NULL DEFAULT false,
-    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
     "updatedById" TEXT,
     CONSTRAINT "EmailRuntimeConfig_pkey" PRIMARY KEY ("id")
 );
