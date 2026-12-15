@@ -1,4 +1,5 @@
 import "../lib/recette-guard";
+import { assertDemoSeed } from "./demo-guard";
 /**
  * Jeu de données de démonstration — ÉCOLE DÉMO VALIDATION (preprod).
  * Données 100 % fictives mais réalistes (contexte ouest-africain), pour la
@@ -18,6 +19,9 @@ import { createEmployee, createContract } from "@/lib/services/hr/employees";
 import { upsertLeaveRule, provisionLeaveBalances, requestLeave } from "@/lib/services/hr/leaves";
 import { ensureDefaultExpenseCategories, createExpense, payExpense } from "@/lib/services/finance/expenses";
 import { createAnnouncement } from "@/lib/services/announcements";
+import { installStarterPlan, openExercise } from "@/lib/services/accounting";
+import { createAsset } from "@/lib/services/accounting/assets";
+import { upsertComponent, createRun, computeRun } from "@/lib/services/hr/payroll";
 
 const SLUG = "demo-validation";
 let pass = 0, created = 0;
@@ -57,7 +61,124 @@ const EMPLOYEES: { mat: string; first: string; last: string; cat: "TEACHING" | "
   { mat: "D-P005", first: "Clarisse", last: "Nana", cat: "NON_TEACHING", pos: "Comptable", salary: 120000 },
 ];
 
+async function seedAccountingAndPayroll(
+  sid: string,
+  compta: { userId: string; schoolId: string },
+  paie: { userId: string; schoolId: string },
+) {
+  const hadPlan = await prisma.accountingAccount.count({ where: { schoolId: sid } });
+  const plan = await installStarterPlan(compta);
+  note("plan comptable de démarrage", plan.ok && hadPlan === 0);
+  const open = await prisma.accountingExercise.findFirst({ where: { schoolId: sid, status: "OPEN" } });
+  if (!open) {
+    const ex = await openExercise(compta, {
+      name: "2026-2027",
+      startDate: new Date("2026-09-01"),
+      endDate: new Date("2027-08-31"),
+    });
+    note("exercice comptable ouvert", ex.ok);
+  } else note("exercice comptable", false);
+
+  const asset = await prisma.accountingAsset.findFirst({ where: { schoolId: sid, label: "Minibus de démonstration" } });
+  if (!asset) {
+    const [a201, a281, a681] = await Promise.all([
+      prisma.accountingAccount.findFirst({ where: { schoolId: sid, code: "201" } }),
+      prisma.accountingAccount.findFirst({ where: { schoolId: sid, code: "281" } }),
+      prisma.accountingAccount.findFirst({ where: { schoolId: sid, code: "681" } }),
+    ]);
+    if (a201 && a281 && a681) {
+      const createdAsset = await createAsset(compta, {
+        label: "Minibus de démonstration",
+        acquisitionDate: new Date("2026-10-01"),
+        acquisitionCost: 8500000,
+        durationMonths: 60,
+        accountAssetId: a201.id,
+        accountDepreciationId: a281.id,
+        accountChargeId: a681.id,
+      });
+      note("immobilisation minibus", createdAsset.ok);
+    } else note("immobilisation ignorée (comptes absents)", false);
+  } else note("immobilisation minibus", false);
+
+  const component = await prisma.salaryComponent.findFirst({
+    where: { schoolId: sid, code: "SALAIRE_BASE_DEMO", enabled: true, isRegulatory: false },
+  });
+  if (!component) {
+    const c = await upsertComponent(paie, {
+      code: "SALAIRE_BASE_DEMO",
+      label: "Salaire de base (simulation, hors CNSS/IUTS)",
+      kind: "EARNING",
+      formula: { type: "percent", rate: 1, base: "base_salary" },
+      order: 1,
+      activeFrom: new Date("2026-09-01"),
+      isRegulatory: false,
+    });
+    note("composant de paie simulé", c.ok);
+  } else note("composant de paie simulé", false);
+
+  const start = new Date(2026, 10, 1);
+  const end = new Date(2026, 10, 30);
+  let run = await prisma.payrollRun.findFirst({
+    where: { schoolId: sid, periodStart: start, status: { in: ["DRAFT", "VALIDATED", "POSTED"] } },
+  });
+  if (!run) {
+    const createdRun = await createRun(paie, { periodStart: start, periodEnd: end });
+    if (createdRun.ok) run = await prisma.payrollRun.findFirst({ where: { id: createdRun.result.id } });
+    note(`campagne de paie simulée novembre 2026${createdRun.ok ? "" : ` (${createdRun.error})`}`, createdRun.ok);
+  } else note("campagne de paie simulée", false);
+  if (run?.status === "DRAFT") {
+    const computed = await computeRun(paie, run.id);
+    note(
+      `bulletins simulés${computed.ok ? ` (${computed.result.payslips})` : ` (${computed.error})`} — pas des bulletins CNSS/IUTS`,
+      false,
+    );
+  }
+}
+
+async function seedIsolationSchool() {
+  const school = await prisma.school.findUnique({ where: { slug: "demo-isolation" } });
+  if (!school) {
+    note("école B absente — lancer demo-accounts.ts d'abord", false);
+    return;
+  }
+  const sid = school.id;
+  const year = (await prisma.academicYear.findFirst({ where: { schoolId: sid, name: "2026-2027" } }))
+    ?? await prisma.academicYear.create({
+      data: { schoolId: sid, name: "2026-2027", startDate: new Date("2026-09-01"), endDate: new Date("2027-06-30"), isCurrent: true },
+    });
+  const level = (await prisma.level.findFirst({ where: { schoolId: sid, name: "Sixième" } }))
+    ?? await prisma.level.create({ data: { schoolId: sid, name: "Sixième" } });
+  const room = (await prisma.classroom.findFirst({ where: { schoolId: sid, academicYearId: year.id, name: "6e ISO" } }))
+    ?? await prisma.classroom.create({
+      data: { schoolId: sid, academicYearId: year.id, levelId: level.id, name: "6e ISO", capacity: 30 },
+    });
+  const subject = (await prisma.subject.findFirst({ where: { schoolId: sid, name: "Mathématiques" } }))
+    ?? await prisma.subject.create({ data: { schoolId: sid, name: "Mathématiques" } });
+  note(`matière isolée ${subject.name}`, false);
+  for (const s of [
+    { mat: "ISO-E001", first: "Nadia", last: "Démo", sex: "FEMALE" as const },
+    { mat: "ISO-E002", first: "Karim", last: "Démo", sex: "MALE" as const },
+  ]) {
+    const st = (await prisma.student.findFirst({ where: { schoolId: sid, matricule: s.mat } }))
+      ?? await prisma.student.create({
+        data: { schoolId: sid, matricule: s.mat, firstName: s.first, lastName: s.last, sex: s.sex, birthDate: new Date("2014-01-15") },
+      });
+    const enr = await prisma.enrollment.findFirst({ where: { schoolId: sid, studentId: st.id, academicYearId: year.id } });
+    if (!enr) {
+      await prisma.enrollment.create({
+        data: { schoolId: sid, studentId: st.id, academicYearId: year.id, classroomId: room.id, status: "ENROLLED" },
+      });
+    }
+    note(`élève isolé ${s.mat}`, !enr);
+  }
+  const leak = await prisma.student.count({ where: { schoolId: sid, matricule: { startsWith: "D-E" } } });
+  if (leak > 0) throw new Error("Isolation rompue : des élèves de l'école A sont visibles dans l'école B");
+  const onlyB = await prisma.student.count({ where: { schoolId: sid, matricule: { startsWith: "ISO-" } } });
+  note(`isolation école B : ${onlyB} élèves propres, 0 élève de l'école A`, false);
+}
+
 async function main() {
+  assertDemoSeed();
   const school = await prisma.school.findUniqueOrThrow({ where: { slug: SLUG } });
   const sid = school.id;
   const admin = await ctxOf("DEMO_ADMIN", sid);
@@ -468,6 +589,9 @@ async function main() {
     });
     note("annonce publiée (conseil d'école)", a.ok);
   } else note("annonce", false);
+
+  await seedAccountingAndPayroll(sid, compta, paie);
+  await seedIsolationSchool();
 
   console.log(`\n=== DONNÉES DÉMO : ${pass} contrôles, ${created} nouvelles entités ===`);
   await prisma.$disconnect();
