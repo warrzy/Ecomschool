@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  // unzipper 0.12.5 (correctif GHSA-2756) charge un adaptateur S3 optionnel
+  // par require() statique. ExcelJS ne l'appelle pas. Le laisser hors bundle
+  // évite d'embarquer @aws-sdk/client-s3, absent des dépendances de production.
+  serverExternalPackages: ["exceljs", "unzipper"],
   cacheComponents: true,
   partialPrefetching: true,
   // Uploads via server actions (documents 5 Mo, candidatures ≤10 Mo total) —

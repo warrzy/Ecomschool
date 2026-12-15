@@ -30,6 +30,15 @@
     "react-dom": "19.3.0",
     "zod": "^4.6.5"
   },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.6"
+    },
+    "exceljs": {
+      "unzipper": "0.12.5"
+    },
+    "cross-spawn": "7.1.2"
+  },
   "devDependencies": {
     "@playwright/test": "^1.64.0",
     "@tailwindcss/turbopack": "^4",
