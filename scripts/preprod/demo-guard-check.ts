@@ -1,18 +1,24 @@
 /** Vérifie que les gardes de démonstration refusent sans les opt-in, sans base. */
 import { assertDemoSeed } from "./demo-guard";
 
-function refuses(label: string, env: NodeJS.ProcessEnv) {
-  const saved = { ...process.env };
-  for (const k of Object.keys(process.env)) delete process.env[k];
-  Object.assign(process.env, env);
+function refuses(label: string, env: Record<string, string | undefined>) {
+  const keys = ["ALLOW_DEMO_SEED", "CONFIRM_DEMO_SEED", "DATABASE_URL", "NEXTAUTH_URL", "NODE_ENV", "DEMO_ENV"];
+  const saved: Record<string, string | undefined> = {};
+  for (const k of keys) saved[k] = process.env[k];
+  for (const k of keys) delete process.env[k];
+  for (const [k, v] of Object.entries(env)) {
+    if (v) process.env[k] = v;
+  }
   let threw = false;
   try {
     assertDemoSeed();
   } catch {
     threw = true;
   }
-  for (const k of Object.keys(process.env)) delete process.env[k];
-  Object.assign(process.env, saved);
+  for (const k of keys) delete process.env[k];
+  for (const [k, v] of Object.entries(saved)) {
+    if (v !== undefined) process.env[k] = v;
+  }
   if (!threw) {
     console.error(`FAIL ${label} — la garde a laissé passer`);
     process.exitCode = 1;
@@ -34,19 +40,21 @@ refuses("base de production", { ...local, DATABASE_URL: "postgresql://u:x@127.0.
 refuses("URL publique de production", { ...local, NEXTAUTH_URL: "https://ecomschool.fr" });
 refuses("NODE_ENV=production sans DEMO_ENV", { ...local, NODE_ENV: "production" });
 
-{
-  const saved = { ...process.env };
-  for (const k of Object.keys(process.env)) delete process.env[k];
-  Object.assign(process.env, local);
-  try {
-    assertDemoSeed();
-    console.log("PASS jeu local accepté");
-  } catch (e) {
-    console.error("FAIL jeu local", e);
-    process.exitCode = 1;
-  }
-  for (const k of Object.keys(process.env)) delete process.env[k];
-  Object.assign(process.env, saved);
+const keys = ["ALLOW_DEMO_SEED", "CONFIRM_DEMO_SEED", "DATABASE_URL", "NEXTAUTH_URL", "NODE_ENV", "DEMO_ENV"];
+const saved: Record<string, string | undefined> = {};
+for (const k of keys) saved[k] = process.env[k];
+for (const k of keys) delete process.env[k];
+for (const [k, v] of Object.entries(local)) process.env[k] = v;
+try {
+  assertDemoSeed();
+  console.log("PASS jeu local accepté");
+} catch (e) {
+  console.error("FAIL jeu local", e);
+  process.exitCode = 1;
+}
+for (const k of keys) delete process.env[k];
+for (const [k, v] of Object.entries(saved)) {
+  if (v !== undefined) process.env[k] = v;
 }
 
 if (process.exitCode) process.exit(process.exitCode);
