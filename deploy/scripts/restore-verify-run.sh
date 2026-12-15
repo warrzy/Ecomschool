@@ -110,6 +110,20 @@ elif [ -n "${UPL:-}" ]; then
   log "WARN uploads sans .sha256 — signature non vérifiable"
 fi
 
+# Extraction témoin des uploads : prouve que l'archive est lisible.
+# Le répertoire temporaire est supprimé. Les fichiers actifs ne sont pas touchés.
+if [ -n "${UPL:-}" ] && [ "$DRY_RUN" != 1 ]; then
+  utmp=$(mktemp -d "${TMPDIR:-/tmp}/ecomschool-uploads-verify.XXXXXX")
+  if tar -tzf "$UPL" >/dev/null 2>&1 && tar -xzf "$UPL" -C "$utmp"; then
+    un=$(find "$utmp" -type f | wc -l | tr -d ' ')
+    log "uploads restaurés en témoin : ${un} fichier(s) — originaux intacts"
+    rm -rf "$utmp"
+  else
+    rm -rf "$utmp"
+    fail "archive uploads illisible à l'extraction (les fichiers actifs n'ont pas été modifiés)"
+  fi
+fi
+
 # -- 4. Restauration témoin (sauf --dry-run) -----------------------------------
 if [ "$DRY_RUN" = 1 ]; then
   log "DRY-RUN : sources valides — restauration non exécutée."
@@ -123,6 +137,10 @@ else
     if [ "$rc" = 124 ]; then
       fail "timeout ${VERIFY_TIMEOUT_S}s dépassé pendant la restauration"
     else
+      if [ -f "$LOG_DIR/restore-verify.err" ]; then
+        log "--- extrait pg_restore (sans secret) ---"
+        sed -E 's#(postgres(ql)?://)[^[:space:]]+#\1***#g' "$LOG_DIR/restore-verify.err" | tail -20 | tee -a "$REPORT"
+      fi
       fail "restore-verify.sh a échoué (rc=$rc) — voir $REPORT"
     fi
   fi
