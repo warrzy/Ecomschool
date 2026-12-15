@@ -1,6 +1,6 @@
 # Audit Consolidation & Feuille de Route Mobile — ECOM-SCHOOL
 
-> Réalisé le 15/12/2026 en lecture seule / préparation documentaire non destructive. **Aucune fusion, suppression de branche, modification DNS, activation SMTP ou opération VPS n'a été exécutée.**
+> Mis à jour le 15/12/2026 après consolidation technique et préparation de la passation IA (voir aussi `docs/handover/AI-HANDOVER.md`). **Aucune suppression de branche, modification DNS, activation SMTP réelle, migration prod ou opération d'écriture VPS n'a été exécutée.**
 
 ---
 
@@ -25,14 +25,13 @@
 
 > **Tags Git** : aucun tag de release (`v*`) n'existe encore sur le dépôt. Aucune branche n'a été supprimée.
 
-### 1.2 État des Pull Requests et analyse PR #1 vs `main`
+### 1.2 État des Pull Requests (après consolidation du 15/12/2026)
 
 - **PR #3 & #4 (`feat/i18n-p0`)** : fusionnées dans `main` le 15/11/2026.
-- **PR #2 (`cursor/audit-global-ecom-school-d898`)** : ouverte, 266 commits de retard sur `main` (obsolète par rapport à `docs/audit-global-2026-11.md` déjà présent dans `main`).
-- **PR #1 (`docs: manuel utilisateur par profil`)** — **alerte importante avant retargeting vers `main`** :
-  - PR #1 a été rédigée sur `phase-10-production-readiness` (-64 commits par rapport à `main`) et crée `docs/manuel-utilisateur/` (7 chapitres, 41 captures).
-  - Entre-temps, le commit `dfaab8f` sur `main` a déjà ajouté une suite documentaire plus récente dans **`docs/manuels/src/`** (10 manuels par profil incluant **RH, Paie, Comptable, Secrétaire**, + 80+ captures dans `docs/manuels/captures/`) ainsi que **`docs/utilisateur/`** (`GUIDE_UTILISATEUR.md`, `GUIDE_ADMIN_ETABLISSEMENT.md`).
-  - **Recommandation** : **ne pas** changer aveuglément la cible de PR #1 vers `main` (cela créerait un doublon incomplet sans RH/Paie/Compta générale/i18n). Soit (a) reporter les 2 précisions vérifiées de PR #1 (portée de `/app/preferences` et détails plateforme Abonnements/Supervision/Automatisations) dans `docs/manuels/src/` puis fermer PR #1, soit (b) confirmer explicitement si vous souhaitez tout de même fusionner `docs/manuel-utilisateur/` tel quel dans `main`.
+- **PR #1 (`docs: manuel utilisateur par profil`)** : **fermée après consolidation** — les deux précisions vérifiées (portée de `/app/preferences` + consentements SMS/WhatsApp parents + bandeau élève ; détails `/platform/subscriptions`, `/platform/monitoring` et `/platform/automations` dont `PURGER`) ont été reportées dans la source unique `docs/manuels/src/` (PR #5) afin d'éviter deux ensembles de manuels redondants.
+- **PR #2 (`cursor/audit-global-ecom-school-d898`)** : **fermée (obsolète confirmée)** — basée sur le commit initial `9811e0a` (266 commits derrière `main`, antérieure à RH, Paie, Comptabilité SYSCOHADA et i18n P0).
+- **PR #5 (`devin/1797348430-consolidation-mobile-architecture` → `main`)** : **ouverte** — 7 documents d'architecture/roadmap/SMTP + manuels consolidés `docs/manuels/src/` + `AGENTS.md` + 6 documents `docs/handover/*`. En attente de CI verte (`npm audit`) avant fusion.
+- **PR #6 (`fix/ci-typegen` → `main`)** : **ouverte** — corrige `npx next typegen` + service PostgreSQL dans le job `check`. Jobs `Recette`, `Migrations` et `Devin Review` verts ; `Typecheck, lint, build` bloqué sur `npm audit` préexistant sur `main`.
 
 ### 1.3 Cohérence GitHub vs Releases déployées (lecture seule)
 
@@ -40,13 +39,15 @@
 - **Préproduction (`https://preprod.ecomschool.fr`)** : en ligne, `buildId` observé : `gNBnt3bWnxqyf3cx9nCC2`.
 - **Constat** : prod et préprod tournent sur **deux builds différents**. Le SHA Git exact déployé n'est pas exposé publiquement par HTTP (ce qui est sain pour la sécurité) et nécessite un relevé en lecture seule sur le VPS (après GO) :
   ```bash
-  readlink -f /var/www/ecomschool/current /var/www/ecomschool-preprod/current
+  readlink -f /var/www/ecomschool-prod/current /var/www/ecomschool-preprod/current
   ```
 
 ### 1.4 Audit de la CI (`.github/workflows/ci.yml`)
 
 - **Workflow existant sur `main`** : 3 jobs (`check`, `recette`, `migrations`), déclenché sur push `main`/`phase-10-production-readiness` et PR `main`.
-- **Anomalie bloquante actuelle** : les **10 derniers runs CI sur `main` ont échoué**. Le correctif existe déjà sur `origin/fix/ci-typegen` (`cfcd5ff` : ajout de `npx next typegen` avant `tsc` + service PostgreSQL pour `next build`).
+- **Anomalies bloquantes vérifiées (15/12/2026)** :
+  1. `npx next typegen` + service PostgreSQL manquants dans `check` → correctif `cfcd5ff` ouvert dans **PR #6** (vérifié localement : `prisma generate`, `next typegen`, `tsc --noEmit` et `eslint` passent à 0 erreur).
+  2. **`npm audit --audit-level=high --omit=dev` échoue en CI** (exit code 1) sur `main`, PR #5 et PR #6 : **5 vulnérabilités `high` + 1 `critical`** (`cross-spawn`, `effect`/`@prisma/config`/`prisma`, `unzipper`/`exceljs`). Conformément aux règles de sécurité, le contrôle n'a pas été désactivé et les PR #5 et #6 ne sont pas fusionnées tant que ces CVE ne sont pas résolues proprement (voir `docs/handover/KNOWN-ISSUES.md`).
 - **Manques par rapport à la CI cible (§ 4 du cahier des charges)** :
   - Tests unitaires dédiés (`vitest` ou `node --test`).
   - Tests d'intégration API `/api/v1` + isolation multi-tenant + matrice RBAC.
@@ -93,10 +94,9 @@
 
 ---
 
-## 5. Actions en attente de votre GO explicite
+## 5. Décisions encore nécessaires avant Phase 12
 
-1. **CI** : ouvrir/fusionner le correctif `fix/ci-typegen` dans `main` pour repasser la CI au vert.
-2. **PR #1 & PR #2** : confirmer si on reporte les 2 précisions de PR #1 dans `docs/manuels/src/` puis ferme PR #1 (et PR #2 obsolète), ou si vous souhaitez conserver `docs/manuel-utilisateur/`.
-3. **Branches** : créer `develop` depuis `main` et autoriser (ou non) le nettoyage des 7 branches déjà fusionnées.
-4. **VPS (lecture seule)** : autoriser la vérification des SHA déployés (`prod` vs `preprod`) et de l'état des crons / `restore-verify`.
-5. **SMTP Phase 12** : valider Option A (SPF/DKIM sur `ecomschool.fr`) ou Option B (sous-domaine dédié), la boîte d'envoi et `EMAIL_SANDBOX_ALLOWLIST`.
+1. **Déblocage CI (`npm audit`)** : valider la remédiation des 3 sources CVE (`cross-spawn`, `effect`/`prisma`, `unzipper`/`exceljs`) pour fusionner PR #6 et PR #5 dans `main` avec CI 100 % verte, puis aligner `develop`.
+2. **Relevé SSH VPS (lecture seule)** : exécuter les commandes lecture seule de `docs/handover/INFRASTRUCTURE.md` pour relever les SHA exacts de prod/préprod, l'état PM2, les sauvegardes et `restore-verify`.
+3. **SMTP Phase 12** : valider **Option A** (SPF/DKIM Hostinger sur `ecomschool.fr`) ou **Option B** (sous-domaine transactionnel dédié), la boîte d'envoi confirmée et `EMAIL_SANDBOX_ALLOWLIST` pour la préprod.
+4. **Nettoyage ultérieur des branches** : aucune branche n'a été supprimée ; confirmer ultérieurement si les 7 branches déjà fusionnées peuvent être archivées.

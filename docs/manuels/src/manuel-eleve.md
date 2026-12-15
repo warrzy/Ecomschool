@@ -13,7 +13,7 @@ Après connexion, vous voyez directement :
 
 - **Votre classe** et votre année en cours ;
 - vos prochains cours et l'emploi du temps ;
-- les annonces de l'école (bandeau de notification).
+- les annonces de l'école (un bandeau affiche le nombre de notifications non lues).
 
 ## 2. Consulter vos informations
 
