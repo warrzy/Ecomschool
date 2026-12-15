@@ -1,83 +1,97 @@
-# AUDIT GLOBAL — ECOM-SCHOOL
+# Audit global actualisé — ECOM-SCHOOL
 
-Date : 14 novembre 2026 — Audit réalisé sur le code réel (`phase-10-production-readiness`, commit `ec62b59`), la base déployée et l'infrastructure. Toute affirmation ci-dessous est adossée à des fichiers, modèles ou tests vérifiables.
+Date : 15 décembre 2026 (Europe/Paris).
+Dépôt : `https://github.com/warrzy/Ecomschool`, branche `main`, commit `147a859453cd47683c34f9045095d70cd57289fa`.
 
----
+Historique conservé : audit du 14 novembre 2026 sur `cursor/audit-global-ecom-school-d898` (commit `9eea714`, PR #2 fermée). Les conclusions de novembre ne sont reprises que lorsqu’elles ont été revérifiées.
 
-## 1. ARCHITECTURE TECHNIQUE RÉELLE
+Aucun code applicatif n’a été modifié. Aucune base active n’a été écrite. Aucune PR n’a été fusionnée. Aucun DNS n’a été changé.
 
-| Couche | Réalité vérifiée |
-|---|---|
-| Framework | **Next.js 16.4.1** (version non standard — règles spécifiques dans `node_modules/next/dist/docs/`, cf. `AGENTS.md`) + React 19.3.0 |
-| Langage | TypeScript strict, ESLint, `tsx` pour scripts |
-| ORM / BDD | Prisma **7.10.1** — PostgreSQL 16.15 — `prisma/schema.prisma` : **102 modèles**, **55 migrations** appliquées en prod |
-| Auth | NextAuth credentials — `src/lib/auth/options.ts` : `authorize()` throttle mémoire (5/30s), verrouillage persistant (8 échecs / 15 min), association école via `SchoolMembership` (pas `User.schoolId`) |
-| Multi-tenant | `schoolId` porté par `SchoolMembership` + filtrage serveur sur chaque requête ; isolation prouvée par tests (G2-E 91/91, recette prod) |
-| Permissions | Clés fines (`accounting.read/manage/export`, ~103 clés ADMIN_SCHOOL) — vérifiées côté serveur dans chaque server action |
-| UI | App Router, server actions, server components ; portails séparés `/parent`, `/student`, `/teacher`, `/platform`, `/app` |
-| PDF/exports | Documents administratifs (G4), bulletins/délibérations PDF, CSV comptabilité (injection de formules neutralisée) |
-| Infra | VPS 147.79.118.212 — PM2 (`ecomschool-prod` :3002, `ecomschool-preprod`), Nginx 1.24 + Certbot, sauvegardes `pg_dump`+SHA256+uploads, restore-verify hebdo, monitoring 15 min, alerting Discord testé |
-| Tests | Recettes `tsx` + Playwright : H5 117/117, H6 110/110, H12 68/68, G2-E 91/91, G3-C 71/71, UI 5/5 — tsc/ESLint/build verts |
+## 1. Réponses obligatoires
 
-## 2. ÉTAT DES LIEUX PAR DOMAINE
+**Dépôt de référence.** `warrzy/Ecomschool`. L’URL `digitouch-ecom-touch/Ecomschool` répond 404. `develop` est identique à `main`. Les SHA de `main`, `develop`, de la PR #5 et de la PR #6 annoncés par Devin sont exacts au 15 décembre 2026.
 
-### Modules COMPLETS (testés, accessibles UI, déployés)
-- Tenants/écoles, années scolaires, niveaux/classes/matières, référentiels
-- Élèves, parents/tuteurs, inscriptions, admissions G2 (pipeline, tests/entretiens, listes d'attente), réinscriptions
-- Évaluations, notes, moyennes, classements, bulletins
-- Délibérations H5 (règles configurables, propositions vs décisions conseil, validation/publication/dépublication contrôlée, audit, PDF, CSV, protection stale-result, règles par niveau + fallback)
-- Progression H6 (promotion/redoublement/orientation/transferts, niveaux terminaux, réconciliation H5→G2)
-- Dépenses, trésorerie, frais scolaires + échéanciers, facturation, encaissements, reçus, **relances d'impayés** (`FeeReminder`)
-- Comptabilité H12 : plan SYSCOHADA configurable, journaux, exercices, mappings, grand livre, balance, exports CSV, génération idempotente depuis paiements/annulations/remboursements/dépenses
-- Documents administratifs G4 (gabarits, PDF)
-- Portails parent (H1), élève ; portail enseignant (notes/présences)
-- Admin plateforme `/platform` (écoles, admins d'école, plans, modules, gabarits)
-- Journalisation d'audit, RGPD de base
-- Ops : backups, restore-verify, monitoring, alerting, déploiement atomique + rollback, cron
+**Développements depuis l’audit de novembre.** Le produit qui était sur `phase-10-production-readiness` est dans `main`. S’y ajoutent la comptabilité générale (tiers, lettrage, états, immobilisations, rapprochement, clôture, engagement), les ressources humaines, un moteur de paie configurable, l’i18n P0, la CI, le rôle `BURSAR` réellement créé, le rôle `HR_MANAGER`, et des scripts de recette. Détail : `AUDIT_DIFFERENTIEL_DEVIN.md`.
 
-### Modules PARTIELS
-- Paiements en ligne : PayDunya/MoMo **sandbox uniquement + saisie manuelle** — aucun rail LIVE (G3-C 71/71 en sandbox)
-- Communications : notifications internes + journal ; **aucun envoi SMS/email/WhatsApp** réel aux familles
-- Comptabilité : pas de bilan / compte de résultat / états financiers, pas de rapprochement bancaire, pas d'immobilisations/amortissements, pas de comptes tiers (clients/fournisseurs détaillés)
-- Portail enseignant : saisie de notes/présences, mais **pas de self-service RH** (congés, bulletins de paie)
-- Emplois du temps : présence de modèles mais couverture fonctionnelle limitée (pas de génération automatique ni de gestion des conflits complète)
-- Onboarding école : parcours présent mais pas de self-service public (inscriptions publiques volontairement désactivées)
+**ERP scolaire 360°.** Non. La gestion scolaire et la finance de scolarité forment un produit exploitable en pilote. La comptabilité générale, la RH et la paie sont un socle réel, incomplet au regard d’une liasse SYSCOHADA et d’une paie légale burkinabè, et absent du build de production. L’université est absente. Le mobile est un dossier de conception dans la PR #5.
 
-### Modules ABSENTS
-- **RH / paie : aucun modèle** (aucun `Payroll`, `Payslip`, `Contract`, `Leave`, `Staff` en base — vérifié par grep exhaustif du schéma)
-- **Gestion universitaire : aucun modèle** (facultés, départements, filières, UE/crédits, semestres, LMD, stages/mémoires, vacataires)
-- Rapprochement bancaire, immobilisations/amortissements
-- Bilan, compte de résultat, annexes SYSCOHADA
-- Rôle « gestionnaire de scolarité » (demandé, inexistant — ADMIN_SCHOOL le couvre de fait)
-- Envoi SMS/WhatsApp/email transactionnel vers les familles
-- Paiements LIVE (volontairement désactivé)
+**Module RH.** Partiel. Dossiers, contrats, documents, congés, soldes, présences et sorties existent, avec écrans et permissions. Recrutement, évaluations, organigramme, promotions et mutations structurées sont absents. Le responsable RH seedé ne reçoit pas les droits de paie.
 
-## 3. DIFFÉRENCES LOCAL / DISTANT / DÉPLOYÉ
+**Paie.** Opérationnelle comme moteur de formules, sur `main` et en préproduction (la route répond). Les barèmes réglementaires sont désactivés tant qu’ils ne sont pas validés. Aucun taux CNSS ni IUTS n’est livré. Les bulletins validés sont immuables ; la correction passe par une rectification. L’écriture comptable de paie existe (`postPayrollToAccounting`). Ce n’est pas une paie légale prête à l’emploi.
 
-- Branche `phase-10-production-readiness` = `origin` = release déployée `20261108_142517` (commit `ec62b59`) — **aucun commit non poussé**
-- Non suivis en local : `docs/audit-global-2026-11.md`, `docs/plan-*.md`, `scripts/prod-recette.ts`, `scripts/prod-demo-accounts.ts`, `.agents/.claude/.cursor/.devin`
-- Prod `ecomschool.fr` : 55/55 migrations, base vierge + admin plateforme + **comptes démo temporaires** (créés le 08/11 pour tests utilisateur, à purger avant commercialisation)
-- Preprod `preprod.ecomschool.fr` : données démo complètes, release `20261108_132348`
+**Comptabilité générale.** Étendue et utilisable pour un pilotage interne : journaux, écritures, grand livre, balance, tiers, lettrage partiel, immobilisations linéaires et dégressives, rapprochement bancaire, bilan et compte de résultat par classes, à-nouveaux, bascule caisse / engagement. Le plan livré compte 17 comptes de démarrage. `statements.ts` indique que le mapping doit être validé par un référent comptable avant usage officiel. Pas de tableau des flux de trésorerie, pas de provisions, pas de budget. La conformité SYSCOHADA n’est pas déclarée.
 
-## 4. DETTE TECHNIQUE ET RISQUES
+**Gestion universitaire.** Absente. Pas de faculté, département, UE, crédits ECTS, semestre LMD, rattrapage, compensation, stage, mémoire ni diplôme. `SchoolType` reste `PRIMARY | MIDDLE | HIGH | MIXED | OTHER`.
 
-| Risque | Gravité | Détail |
-|---|---|---|
-| Restauration testée une fois | Moyen | `restore-verify` hebdo prévu en cron — déployé sur VPS mais validé une seule fois |
-| Dépendance `uuid@8.3.2` | Faible | Transitif via `exceljs@4.4.0` — fix = downgrade cassant, documenté |
-| Fin d'année manuelle | Moyen | Pas de workflow automatisé clôture → nouvelle année |
-| Notifications sortantes | Élevé | Aucun canal familles (SMS/email/WhatsApp) — bloquant offre Pro |
-| Paiements LIVE | Élevé | Aucun rail réel — bloquant Premium |
-| RH/paie | Bloquant 360° | Module entier absent |
-| Université | Bloquant cible | Modèles LMD inexistants |
-| Next.js non standard | Moyen | Règles `AGENTS.md` obligatoires pour tout nouveau code |
-| Comptes démo en prod | Faible | Temporaires, purge scriptée prête |
+**Profils.** Seedés : `PLATFORM_OWNER`, `PLATFORM_SALES`, `ADMIN_SCHOOL`, `TEACHER`, `PARENT`, `STUDENT`, `FINANCE_MANAGER`, `CASHIER`, `BURSAR`, `HR_MANAGER`. Le script de préproduction ajoute des comptes démo pour la comptabilité, la RH, la paie, le secrétariat, la caisse, l’enseignant, le parent et l’élève. Il n’y a pas de rôle directeur distinct, ni d’étudiant. Mots de passe hors Git. Présence réelle en préproduction non vérifiée par une connexion. Voir `MATRICE_RECETTE_PAR_PROFIL.md`.
 
-## 5. ÉTAT TESTS / PRÉPROD / PROD
+**Déployé.** Production : scolarité, finance scolaire, caisse, comptabilité historique, documents administratifs. Production : les routes RH, paie, états, tiers, immobilisations et rapprochement répondent 404. Préproduction : ces routes répondent 200. SHA des deux releases inconnus. Voir `AUDIT_INFRASTRUCTURE_PRODUCTION.md`.
 
-- **Tests** : 500+ assertions de recette (H5 117, H6 110, H12 68, G2-E 91, G3-C 71, UI 5) — couverts : isolation, permissions, compta, délibérations, progression, paiements sandbox, docs. Non couverts : RH (absent), université (absent), envois externes.
-- **Preprod** : stable, recettes rejouées, 3 sites voisins intacts.
-- **Prod** : HTTPS live, recette 11/11 PASS + purge 0 résidu, backup réel validé, alerting Discord actif, cron proposé non installé (dernier GO attendu : `sudo cp .../ecomschool-prod.cron /etc/cron.d/`).
+**Risques de sécurité qui restent.** Depuis la PR #8 (`752962f`) : 0 critique et 0 haute. 7 modérées restent visibles, dont Next.js 16.4.x. L’écart de version entre production et préproduction demeure. Les secrets SMTP et de paiement sont absents du dépôt ; leur présence sur le VPS n’a pas été lue. Les paiements LIVE et les envois réels restent coupés. Le constat d’avant correctif (1 critique, 5 hautes) est conservé dans `AUDIT_SECURITE_DEPENDANCES.md`.
 
----
-*Livrables associés : `AUDIT_RH_COMPTABILITE_360.md`, `MATRICE_FONCTIONNELLE.md`, `ROADMAP_FINALISATION.md`, `BACKLOG_PRIORISE.md`.*
+**Correction de `npm audit`.** Appliquée dans `main` par la PR #8 : overrides `cross-spawn@7.1.2`, `effect@3.22.6`, `unzipper@0.12.5`. Prisma 7.10 et ExcelJS 4.4 inchangés.
+
+**Fusion des PR #5 et #6.** La PR #6 n’ajoute que `next typegen` (et Postgres pour le build) dans la CI. Elle ne corrige pas l’audit, et la CI s’arrête avant le typecheck. Ordre : d’abord une branche de correctif qui contient les overrides et le typegen de la PR #6 ; ensuite mettre à jour la PR #5 sur ce résultat ; fusionner seulement après CI verte et GO ; fast-forward de `develop` sur `main`. Pas de force-push. Pas de suppression de branche.
+
+**SMTP.** Réutiliser `Job`, `MessageDelivery`, préférences et consentements. Recommandation DNS : sous-domaine transactionnel (option B), SPF unique sur ce sous-domaine, MX de l’apex inchangé. L’option C (SMTP LWS) est à chiffrer avant d’écarter Hostinger. Détail : `AUDIT_SMTP_NOTIFICATIONS.md`.
+
+**Préparation mobile.** Documentaire, dans la PR #5 uniquement. Aucune application, aucune route `/api/v1`. Voir `AUDIT_MOBILE_READY.md`.
+
+**Commercialisation.** Pilote contrôlé pour le primaire, le collège et le lycée, sur la scolarité et la finance de scolarité. Pas un ERP 360°. Voir `RAPPORT_MATURITE_COMMERCIALE.md`.
+
+**Dix actions suivantes.**
+
+1. GO du plan A, puis branche de correctif dépendances + typegen.
+2. CI verte sur cette branche (audit high, typecheck, lint, build, recettes sur base jetable, import/export Excel).
+3. Mettre à jour la PR #5, puis fusionner dans l’ordre du plan A après GO.
+4. Aligner `develop` sur `main` sans force-push.
+5. Relever en SSH lecture seule les SHA `current`, PM2, crons, sauvegardes et restore-verify.
+6. Recette des profils en préproduction, sans publier les mots de passe.
+7. Décider l’option SMTP B ou C, sans modifier le DNS avant un GO séparé.
+8. Faire valider le plan de 17 comptes et le mapping des états par un comptable avant toute communication « SYSCOHADA ».
+9. Faire valider les barèmes CNSS / IUTS avant d’activer `isRegulatory`.
+10. N’aligner la production sur `main` qu’avec un plan de rollback et après la recette. L’API mobile vient ensuite, pas avant le pilote.
+
+## 2. Architecture constatée
+
+Next.js 16.4 (App Router), React 19.3, TypeScript 5, Tailwind 4, Prisma 7.10 avec `@prisma/adapter-pg`, PostgreSQL, NextAuth 4 credentials, Zod 4, PDFKit, ExcelJS 4.4.0. 121 modèles, 88 enums, 65 migrations, 82 services, 99 pages.
+
+Multi-tenant par `School`, `SchoolMembership` et filtres `schoolId`, plus RBAC. Le champ historique `User.schoolId` ne doit pas servir à résoudre le tenant.
+
+CI : `.github/workflows/ci.yml`, Node 24, sur `main` et les PR vers `main`. Elle ne se déclenche pas sur `develop`. Job `check` rouge. Job recette : base neuve, bootstrap, puis seulement la recette comptable H12 (`scripts/h12/comptabilite-recette.ts`). Les recettes CG et RH ne sont pas dans ce job. Job migrations : `migrate deploy` sur base vide et `migrate diff --exit-code`, vert. Playwright est une dépendance de développement ; aucun job E2E ne l’exécute. Il n’y a pas de script `npm test`.
+
+`deploy/tests/run.sh` rejoué le 15 décembre 2026 : 39 PASS / 0 FAIL. Ce sont des contrôles de scripts de déploiement, pas des tests métier.
+
+## 3. Domaines
+
+Le détail ligne à ligne est dans `MATRICE_FONCTIONNELLE.md`. La lecture RH, paie et comptabilité est dans `AUDIT_RH_COMPTABILITE_360.md`.
+
+| Domaine | État au 15 décembre 2026 |
+| --- | --- |
+| Gestion scolaire | Opérationnelle sur le socle primaire, collège, lycée. Maternelle par compétences absente. |
+| Finance scolaire et caisse | Opérationnelle, déployée en production. |
+| Comptabilité générale | Développée sur `main`, répond en préproduction, absente du build de production, non certifiée SYSCOHADA. |
+| RH | Partielle, même écart de déploiement. |
+| Paie | Moteur réel, barèmes légaux inactifs, même écart de déploiement. |
+| Université | Absente. |
+| Administration SaaS | Opérationnelle (écoles, offres, cycle d’abonnement, audit, supervision). |
+| Paiements | PayDunya et saisie manuelle Orange Money / Moov. SoftPay non implémenté. LIVE désactivé. |
+| Notifications | Internes opérationnelles. E-mail = webhook HTTP. SMTP absent. |
+| Mobile | Non développé. |
+
+## 4. Plans
+
+Les plans A et B sont détaillés dans `ROADMAP_FINALISATION.md`. Ils attendent un GO avant toute modification applicative.
+
+## 5. Preuves techniques de cette reprise
+
+- `git fetch` et comparaison des SHA annoncés.
+- `gh` : état des PR #1 à #6, runs CI en échec sur le job `check`, log d’audit du run `49585499359`.
+- Comptages : 121 modèles, 88 enums, 65 migrations, 82 services, 99 pages.
+- `npm audit --omit=dev --json` : 1 critique, 5 hautes, 7 modérées.
+- `npm view` : `cross-spawn@7.1.2`, `effect@3.22.6`, `unzipper@0.12.5`, Prisma 7 dernière stable `7.10.1`, ExcelJS dernière `4.4.0`, Next `16.5.1`.
+- HTTP production / préproduction sur les routes RH et comptabilité avancée.
+- DNS public MX, SPF, DMARC.
+- `deploy/tests/run.sh` : 39/39.
+- Lecture de `src/lib/services/hr/payroll.ts`, `accounting/statements.ts`, `accounting.ts` (`SYSCOHADA_STARTER`), `comm/providers.ts`, bootstraps de permissions, `scripts/preprod/demo-accounts.ts`.
+- Passation lue sur `devin/1797348430-consolidation-mobile-architecture`, pas sur `main`.

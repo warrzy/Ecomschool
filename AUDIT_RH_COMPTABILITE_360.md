@@ -1,70 +1,90 @@
-# AUDIT APPROFONDI — RH & COMPTABILITÉ 360°
+# Audit RH, paie et comptabilité générale — ECOM-SCHOOL
 
-14 novembre 2026 — vérification exhaustive sur `prisma/schema.prisma` (102 modèles), routes `src/app`, services `src/lib/services`.
+Date : 15 décembre 2026 (Europe/Paris).
+Code : `main` `147a859453cd47683c34f9045095d70cd57289fa`.
 
----
+Historique : `AUDIT_RH_COMPTABILITE_360.md` du 14 novembre 2026 sur `cursor/audit-global-ecom-school-d898` (`9eea714`). À cette date, la RH et la paie étaient absentes et la comptabilité était un journal de caisse (10 comptes, 5 journaux, génération manuelle). Cet état est périmé pour `main`. Il reste vrai pour le build de production, dont les routes nouvelles répondent 404.
 
-## A. RESSOURCES HUMAINES — CONSTAT : MODULE INEXISTANT
+L’indice de novembre (comptabilité générale 2,65/12, RH 1,4/34) n’est pas recalculé en pourcentage. Le barème n’est pas réappliqué à une liste différente, ce qui fabriquerait un taux. Les statuts ci-dessous sont ceux de la matrice.
 
-Recherche exhaustive des termes `payroll|salar|payslip|conge|leave|contract|employe|staff` dans le schéma : **aucun modèle RH**. Seuls échos : `STAFF` dans un enum de rôles, `contract` dans un commentaire de paramétrage MoMo, `Teacher` (modèle pédagogique, pas RH).
+## 1. Comptabilité générale
 
-| Fonctionnalité RH | État réel | Preuve |
-|---|---|---|
-| Dossiers administratifs salariés | **ABSENT** | Aucun modèle `Employee`/`Staff` ; `Teacher` = fiche pédagogique sans contrat ni pièces |
-| Personnel non enseignant | **ABSENT** | Aucun modèle |
-| Contrats & carrières (types, dates, renouvellements, promotions, mutations) | **ABSENT** | Aucun modèle `Contract` |
-| Présences/pointage personnel | **ABSENT** | Présences existent pour les ÉLÈVES uniquement |
-| Congés (demandes, validation, soldes) | **ABSENT** | Aucun modèle `Leave`/`Conge` |
-| Paie (salaire, primes, heures sup., vacations, retenues, avances, cotisations, bulletins PDF, états mensuels) | **ABSENT** | Aucun modèle `Payroll`/`Payslip` |
-| Intégration paie → comptabilité | **ABSENT** | H12 génère des écritures depuis paiements/dépenses ; pas de source « paie » |
-| Pilotage RH (effectifs, masse salariale, recrutement, évaluation, alertes contrats) | **ABSENT** | Aucun modèle ni page |
+Fichiers principaux : `src/lib/services/accounting.ts`, `accounting/statements.ts`, `statementMaps.ts`, `thirdparty.ts`, `assets.ts`, `closing.ts`, `engagement.ts`, `reconciliation.ts`. Modèles ajoutés : `AccountingThirdParty`, `AccountingAllocation`, `AccountingAsset`, `AssetSchedule`, `BankStatement`, `BankStatementLine`, `ExerciseMode` (`CASH` | `ACCRUAL`).
 
-**Dépendances déjà en place utiles pour un futur module RH** : `Teacher` + `SchoolMembership` (identité), journaux/grand livre H12 (comptes 66x charges de personnel SYSCOHADA à mapper), `AuditLog`, permissions fines (clés `hr.*` à créer), modèle dépense (avances/frais réutilisables), `Expense` déjà comptabilisé.
+| Fonction | Preuve | Statut |
+| --- | --- | --- |
+| Plan comptable | `SYSCOHADA_STARTER` : 17 comptes (201, 281, 12, 411, 421, 422, 431, 401, 521, 571, 585, 605, 681, 62, 66, 701, 706), modifiable par école | Partiellement développée |
+| Journaux | CA, BQ, MM, VE, OD | Partiellement développée |
+| Écritures manuelles | service historique, écran comptabilité | Développée, recettes CG versionnées, non rejouées ici |
+| Écritures automatiques | `generateEntries` reste une action déclenchée. La paie a son propre posting. L’encaissement n’écrit pas tout seul en engagement | Partiellement développée |
+| Comptes généraux | oui, par école | Développée |
+| Comptes auxiliaires / clients / fournisseurs | `AccountingThirdParty`, balance âgée élèves | Développée |
+| Grand livre et balance | services historiques | Développée |
+| Lettrage | `AccountingAllocation` | Partiellement développée |
+| Rapprochement bancaire | `BankStatement`, `BankStatementLine`, route préproduction 200, production 404 | Développée, non déployée en production |
+| Exercices, clôture, à-nouveaux | `closing.ts` : `carryForward`, bascule `migrateToAccrual` | Développée |
+| Immobilisations et amortissements | linéaire et dégressif, cession, comptes 201 / 281 / 681 | Développée, non déployée en production |
+| Provisions | aucun modèle ni service | Absente |
+| Bilan et compte de résultat | `incomeStatement`, `balanceSheet`, mapping par classes, repli OHADA si le référentiel école est OHADA | Développée, à valider par un comptable, non déployée en production |
+| Tableau des flux de trésorerie | aucune fonction | Absente |
+| Budgets | aucun modèle | Absente |
+| Exports | CSV des états, ExcelJS par ailleurs | Partiellement développée |
+| Intégration paie | clés `PAYROLL:EXPENSE/PAYABLE/SOCIAL/ADVANCES` vers 66 / 422 / 431 / 421 | Développée |
+| Intégration scolarité | maps `METHOD:*`, `FALLBACK:RECEIVABLE` vers 411 | Partiellement développée |
 
-**Charge estimée** : le plus gros chantier restant. Modèles à créer : `Employee`, `Contract`, `LeaveRequest/LeaveBalance`, `Attendance` (personnel), `PayrollRun`, `Payslip`, `SalaryComponent`, `Advance`. Routes `/app/rh`, permissions `hr.read/manage/payroll`, bulletins PDF, écritures comptables 66x/42x/44x, recettes type H12 (isolation + équilibre + idempotence).
+`statements.ts` lignes 18-24 : le mapping par défaut doit être validé par le référent comptable avant usage officiel. Cette phrase interdit de présenter les états comme une liasse SYSCOHADA conforme.
 
----
+La comptabilité de caisse historique (journaux CA / BQ / MM, encaissements, reçus) reste le noyau déployé en production. La comptabilité d’engagement est un second mode, présent dans le code de `main`.
 
-## B. COMPTABILITÉ — CONSTAT : SOCLE SOLIDE, PAS ENCORE 360°
+## 2. Ressources humaines
 
-### Ce qui EXISTE et est testé (H12 — `src/lib/services/accounting.ts`, recette 68/68)
+Fichiers : `src/lib/services/hr/employees.ts`, `leaves.ts`, `dashboard.ts`. Permissions : `hr.read`, `hr.manage`. Rôle `HR_MANAGER` créé par `scripts/rh1/bootstrap-hr-permissions.ts`, sans droit de paie. L’employé (`Employee`) est distinct de `Teacher` et de `User` (liens optionnels `teacherId`, `userId`, matricule, identifiant national).
 
-| Fonctionnalité | État | Preuve |
-|---|---|---|
-| Plan comptable SYSCOHADA configurable par école | ✅ testé | `installStarterPlan` + refus sans `accounting.manage` |
-| Journaux comptables (types VE/AC/PAIE-à-venir/OD…) | ✅ | modèles `Journal`, types en enum |
-| Exercices comptables (ouverture/clôture, contrôle de plage `EXERCISE_RANGE`) | ✅ testé | entrées refusées hors exercice |
-| Écritures équilibrées, numérotation `EC-`, statuts brouillard/validé | ✅ testé | recette prod : écriture postée |
-| Mappings comptables (paiement/dépense → comptes) | ✅ | `accountingAccountMap` |
-| Génération idempotente depuis paiements/annulations/remboursements/dépenses | ✅ testé | `postEntrySafe` anti-P2002 sous concurrence |
-| Grand livre + balance générale | ✅ | pages `/app/comptabilite` |
-| Export CSV (injection `= + - @` neutralisée) | ✅ testé | assertion recette |
-| Permissions `accounting.read/manage/export` | ✅ | bootstrap H12, liées ADMIN_SCHOOL |
+| Fonction | Statut |
+| --- | --- |
+| Dossier du personnel, enseignant rattaché ou non | Développée (écran `/app/rh`, préproduction 200, production 404) |
+| Documents administratifs du dossier | Développée (`addDocument`) |
+| Contrats, avenants (`amendsContractId`), salaire de base, activation, sortie | Développée |
+| Renouvellement explicite, promotion, mutation | Absente comme parcours ; un avenant peut porter une modification de contrat |
+| Affectation pédagogique | Déjà portée par le module enseignant, séparée du dossier RH |
+| Organigramme | Absent |
+| Présences du personnel | Développée (`markAttendance`, `attendanceReport`) |
+| Pointage horaire | Absent (statut journalier, pas une pointeuse) |
+| Congés, soldes, règles, provision annuelle | Développée |
+| Recrutement | Absent |
+| Évaluations | Absentes |
+| Statistiques | Tableau de bord `hrDashboard` |
+| Alerte d’expiration de contrat | À confirmer à l’usage ; pas de job dédié identifié comme notification SMTP |
 
-### Ce qui MANQUE pour une comptabilité générale complète
+Les recettes `scripts/rh1/recette-rh1.ts` à `recette-rh78.ts` sont dans le dépôt. Elles n’ont pas été exécutées ici.
 
-| Fonctionnalité | État | Impact |
-|---|---|---|
-| Bilan & compte de résultat (états SYSCOHADA) | **ABSENT** | Pas de liasse fiscale — requis « compta complète » |
-| Comptes tiers : clients/fournisseurs détaillés | **PARTIEL** | Mappings par nature, pas de balance âgée tiers |
-| Rapprochement bancaire | **ABSENT** | Trésorerie = caisse journalière, pas de lettrage bancaire |
-| Immobilisations & amortissements | **ABSENT** | Aucun modèle `Asset`/`Depreciation` |
-| Écritures de paie | **ABSENT** | Dépend du module RH inexistant |
-| Clôture/reprise d'exercice (à-nouveaux) | **PARTIEL** | Exercices ouverts/clos, pas de génération d'à-nouveaux |
-| Journal PAIE / OD automatiques | **PARTIEL** | Journaux existent, source paie absente |
-| FEC / export réglementaire | **ABSENT** | CSV générique seulement |
+## 3. Paie
 
-### Vérdict comptabilité
-**Tenue comptable : fonctionnelle** (plan, journaux, écritures, GL, balance — le quotidien d'un comptable est couvert).
-**Reporting réglementaire 360° : non** — sans bilan/CR/immobilisations/tiers/rapprochement, ce n'est pas encore une comptabilité générale complète au sens SYSCOHADA.
+Fichier : `src/lib/services/hr/payroll.ts`, `payrollPosting.ts`. Permissions : `payroll.read`, `payroll.manage`, accordées à `ADMIN_SCHOOL` et au compte démo paie, pas à `HR_MANAGER`.
 
-### Chemins de finalisation (ordre logique)
-1. Comptes tiers + balance âgée (modèle léger : `ThirdPartyAccount`, lettrage)
-2. États financiers : bilan + compte de résultat par agrégation de soldes (requêtes sur GL, pas de nouveau moteur)
-3. Immobilisations : `Asset` + plan d'amortissement + écriture périodique → H12
-4. Rapprochement : `BankStatement` + lettrage (dépend encaissements G3)
-5. À-nouveaux de clôture (procédure d'exercice)
-6. Écritures paie (dépend module RH)
+Le moteur évalue des formules `fixed`, `percent`, `rate_x_qty` et `table`. Le commentaire d’en-tête du service est explicite : aucun paramètre réglementaire CNSS ou fiscal du Burkina Faso n’est fourni ni activé. Un composant `isRegulatory` est ignoré tant qu’une validation officielle n’existe pas.
 
----
-*Détails modules croisés dans `MATRICE_FONCTIONNELLE.md`, priorisation dans `ROADMAP_FINALISATION.md`.*
+Campagne : création, calcul, validation, annulation, rectification (`rectifyRun`) parce que le bulletin validé ne se réécrit pas. Avances plafonnées (`PayrollConfig.advanceCapBp`, défaut 3 000 points de base, soit 30 %). Les vacations s’appuient sur les séances faites (lot RH-7). Écriture : charge 66, net dû 422, social 431, avances 421, via les clés sémantiques. Lien possible vers une dépense.
+
+| Fonction | Statut |
+| --- | --- |
+| Salaire de base, primes, indemnités, retenues, avances | Développée, par formules configurées |
+| Vacations | Développée, liée aux séances |
+| Heures supplémentaires | Possibles seulement si une formule est configurée ; pas de règle légale livrée |
+| Cotisations sociales et fiscales | Absentes en tant que barèmes ; le poste 431 existe pour recevoir un montant calculé par une formule non réglementaire |
+| Brut / net | Calculé par le moteur de formules |
+| Préparation, validation, clôture de campagne | Développée |
+| Bulletin | Données figées après validation ; PDF à confirmer sur l’écran de préproduction |
+| Historique, états | Développée |
+| Paiement des salaires (virement effectif) | L’écriture et le lien de dépense existent ; aucun connecteur bancaire de paiement de salaires |
+| Confidentialité | Permissions séparées de la RH |
+| Annulation | Développée avant validation ; après validation, rectification |
+| Conformité Burkina Faso | Non établie, et volontairement non simulée |
+
+## 4. Conséquence de déploiement
+
+Tant que la production répond 404 sur `/app/rh` et `/app/comptabilite/etats`, ces modules ne sont pas en service pour les établissements réels. Les activer exige le SHA de la release, la liste des migrations non encore appliquées sur `ecomschool_prod`, une répétition sur `ecomschool_preprod`, et un GO de déploiement. Cette reprise ne fait aucune de ces actions.
+
+## 5. Université
+
+Aucun modèle faculté, département, filière, parcours, UE, crédit, semestre pédagogique, session de rattrapage, compensation, stage, mémoire, soutenance ou diplôme. Les vacataires ne sont pas un statut universitaire ; une vacation de paie peut exister pour un employé. La gestion universitaire est absente, y compris en préproduction.
