@@ -28,7 +28,10 @@ export async function runDepreciationAction(fd: FormData) {
 
 export async function disposeAssetAction(fd: FormData) {
   const t = await requireSchoolPermission("accounting.manage");
+  const rawDate = String(fd.get("disposedAt") ?? "");
+  const disposedAt = rawDate ? new Date(rawDate) : undefined;
   const r = await disposeAsset({ userId: t.userId, schoolId: t.schoolId },
-    String(fd.get("id")), fd.get("status") === "SOLD" ? "SOLD" : "SCRAPPED");
+    String(fd.get("id")), fd.get("status") === "SOLD" ? "SOLD" : "SCRAPPED",
+    disposedAt && !Number.isNaN(disposedAt.getTime()) ? { disposedAt } : undefined);
   back(r.ok ? "?ok=Sortie+enregistrée" : `?err=${r.error}`);
 }

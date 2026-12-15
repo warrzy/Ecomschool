@@ -174,7 +174,8 @@ async function main() {
     (await prisma.accountingEntry.count({ where: { schoolId: A.id } })) === 0);
   const accsR = await listAccounts(ctxA);
   const accs = accsR.ok ? accsR.result : [];
-  check("17 comptes SYSCOHADA (starter CG+RH)", accs.length === 17);
+  check("18 comptes du plan de démarrage, dont le 81 de sortie d'immobilisation",
+    accs.length === 18 && accs.some((a) => a.code === "81"));
   const joursR = await listJournals(ctxA);
   const jours = joursR.ok ? joursR.result : [];
   check("5 journaux (CA/BQ/MM/VE/OD)", jours.length === 5);

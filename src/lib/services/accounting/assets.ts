@@ -143,8 +143,18 @@ export async function runDepreciation(
   return ok({ posted, skipped });
 }
 
-/** Sortie d'immobilisation : D28x (amort. cumulé) + D81x (VNC) / C2xx (coût). */
-export async function disposeAsset(ctx: Ctx, assetId: string, status: "SOLD" | "SCRAPPED") {
+/**
+ * Sortie d'immobilisation : D28x (amort. cumulé) + D81x (VNC) / C2xx (coût).
+ * La date d'écriture doit tomber dans un exercice ouvert. Par défaut, c'est
+ * aujourd'hui : une sortie datée hors exercice est refusée (NO_OPEN_EXERCISE),
+ * elle n'est jamais rattachée silencieusement à un autre exercice.
+ */
+export async function disposeAsset(
+  ctx: Ctx,
+  assetId: string,
+  status: "SOLD" | "SCRAPPED",
+  options?: { disposedAt?: Date },
+) {
   if (!(await has(ctx, "accounting.manage"))) return err("FORBIDDEN");
   const a = await prisma.accountingAsset.findFirst({
     where: { id: assetId, schoolId: ctx.schoolId },
@@ -162,15 +172,17 @@ export async function disposeAsset(ctx: Ctx, assetId: string, status: "SOLD" | "
       })
     : null;
   if (vna > 0 && !lossAcc) return err("MISSING_ACCOUNTS");
+  const disposedAt = options?.disposedAt ?? new Date();
+  if (Number.isNaN(disposedAt.getTime())) return err("INVALID_INPUT");
   const exs = await openExercises(ctx.schoolId);
-  const exercise = exerciseFor(exs, new Date());
+  const exercise = exerciseFor(exs, disposedAt);
   if (!exercise) return err("NO_OPEN_EXERCISE");
   const journal = await prisma.accountingJournal.findFirst({
     where: { schoolId: ctx.schoolId, code: "OD" }, select: { id: true },
   });
   if (!journal) return err("NO_OD_JOURNAL");
   const created = await postEntrySafe(ctx, {
-    journalId: journal.id, exerciseId: exercise.id, date: new Date(),
+    journalId: journal.id, exerciseId: exercise.id, date: disposedAt,
     description: `Sortie immobilisation — ${a.label} (${status})`,
     sourceType: "ASSET_DISPOSAL", sourceId: a.id,
     lines: [

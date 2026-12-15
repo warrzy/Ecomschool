@@ -48,7 +48,9 @@ export default async function ImmoPage(props: { searchParams: Promise<{ ok?: str
                 <td>{a.status}</td>
                 <td className="p-1">
                   {canManage && a.status === "ACTIVE" ? (
-                    <form action={disposeAssetAction}><input type="hidden" name="id" value={a.id} />
+                    <form action={disposeAssetAction} className="flex items-center gap-2">
+                      <input type="hidden" name="id" value={a.id} />
+                      <input type="date" name="disposedAt" required aria-label={`Date de sortie de ${a.label}`} className="rounded border px-1 py-0.5 text-xs" />
                       <button className="text-xs text-red-600 underline" name="status" value="SCRAPPED">Sortir</button>
                     </form>
                   ) : null}
