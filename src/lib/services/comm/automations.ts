@@ -301,6 +301,7 @@ export function registerCommHandlers() {
     await processDelivery(String(payload.deliveryId), {
       subject: (payload.subject as string | null) ?? undefined,
       body: String(payload.body ?? ""),
+      html: (payload.html as string | null) ?? undefined,
       templateName: (payload.templateName as string | null) ?? undefined,
     });
   });
@@ -345,8 +346,10 @@ export function registerCommHandlers() {
     const appUrl = process.env.NEXTAUTH_URL ?? process.env.AUTH_URL ?? "";
     const link = `${appUrl}/invite/${token}`;
     const tpl = await renderByCode("PASSWORD_RESET", { resetLink: link });
+    const builtin = (await import("@/lib/services/comm/email/templates")).renderBuiltin("PASSWORD_RESET", { link });
     const body =
       tpl?.body ??
+      builtin?.text ??
       `Bonjour,\n\nUn lien de réinitialisation de mot de passe a été demandé pour votre compte :\n${link}\n\nCe lien expire dans 24 heures. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.`;
     const deliveryId = await createDelivery({
       schoolId: schoolId ?? undefined,
@@ -354,11 +357,39 @@ export function registerCommHandlers() {
       userId,
       address: email,
       topic: "TRANSACTIONAL",
-      subject: tpl?.subject ?? "Réinitialisation de mot de passe",
+      subject: tpl?.subject ?? builtin?.subject ?? "Réinitialisation de mot de passe",
       body,
+      html: builtin?.html,
       dedupKey: `pwreset-dlv:${userId}:${token.slice(0, 12)}`,
     });
-    if (deliveryId) await processDelivery(deliveryId, { subject: tpl?.subject, body });
+    if (deliveryId) await processDelivery(deliveryId, { subject: tpl?.subject ?? builtin?.subject, body, html: builtin?.html });
+  });
+  registerJobHandler("delivery.account_invite", async (payload) => {
+    const userId = String(payload.userId ?? "");
+    const email = String(payload.email ?? "");
+    const token = String(payload.token ?? "");
+    if (!userId || !email || !token) return;
+    const schoolId = payload.schoolId ? String(payload.schoolId) : null;
+    const { createDelivery } = await import("@/lib/services/comm/deliver");
+    const { renderBuiltin } = await import("@/lib/services/comm/email/templates");
+    const appUrl = process.env.NEXTAUTH_URL ?? process.env.AUTH_URL ?? "";
+    const link = `${appUrl}/invite/${token}`;
+    const builtin = renderBuiltin("ACCOUNT_INVITE", { link });
+    if (!builtin) return;
+    const deliveryId = await createDelivery({
+      schoolId: schoolId ?? undefined,
+      channel: "EMAIL",
+      userId,
+      address: email,
+      topic: "TRANSACTIONAL",
+      subject: builtin.subject,
+      body: builtin.text,
+      html: builtin.html,
+      dedupKey: `invite-dlv:${userId}`,
+    });
+    if (deliveryId) {
+      await processDelivery(deliveryId, { subject: builtin.subject, body: builtin.text, html: builtin.html });
+    }
   });
   // Alerte commerciaux : nouvelle demande d'inscription. Tous les
   // PLATFORM_SALES actifs sont notifiés en interne ; la livraison WhatsApp

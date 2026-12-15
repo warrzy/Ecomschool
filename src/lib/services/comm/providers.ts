@@ -1,4 +1,6 @@
 import type { MessageChannel } from "@prisma/client";
+import { sendTransactionalEmail } from "@/lib/services/comm/email/smtp";
+import { transportKind } from "@/lib/services/comm/email/config";
 
 /**
  * Fournisseurs d'envoi par canal. Aucune donnée sensible ne quitte le serveur
@@ -10,8 +12,9 @@ export type SendInput = {
   to: string;
   subject?: string;
   body: string;
-  /** Nom de template approuvé (WhatsApp Business). */
+  html?: string;
   templateName?: string;
+  attachments?: { filename: string; content: Buffer; contentType: string }[];
 };
 
 export type SendResult =
@@ -46,15 +49,24 @@ async function postJson(url: string, body: unknown, headers: Record<string, stri
 export const emailProvider: ChannelProvider = {
   channel: "EMAIL",
   configured() {
-    return !!process.env.EMAIL_PROVIDER_URL;
+    return transportKind() !== "none";
   },
   async send(input) {
+    if (transportKind() === "smtp") {
+      return sendTransactionalEmail({
+        to: input.to,
+        subject: input.subject,
+        body: input.body,
+        html: input.html,
+        attachments: input.attachments,
+      });
+    }
     const url = process.env.EMAIL_PROVIDER_URL;
     if (!url) return { ok: false, error: "PROVIDER_NOT_CONFIGURED" };
     try {
       const res = await postJson(
         url,
-        { to: input.to, subject: input.subject ?? "", text: input.body },
+        { to: input.to, subject: input.subject ?? "", text: input.body, html: input.html },
         process.env.EMAIL_PROVIDER_TOKEN
           ? { authorization: `Bearer ${process.env.EMAIL_PROVIDER_TOKEN}` }
           : {},

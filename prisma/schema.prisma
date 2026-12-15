@@ -4324,3 +4324,12 @@ model AdvanceRecovery {
 
   @@index([advanceId])
 }
+
+/** Interrupteur d'envoi transactionnel, distinct des secrets SMTP (qui restent dans l'environnement). */
+model EmailRuntimeConfig {
+  id             String   @id @default("default")
+  sendingEnabled Boolean  @default(false)
+  updatedAt      DateTime @updatedAt
+  updatedById    String?
+}
+
