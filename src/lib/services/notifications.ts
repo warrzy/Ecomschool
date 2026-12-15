@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import type { NotificationType } from "@prisma/client";
+import { enqueueUserEmails } from "@/lib/services/comm/email/enqueue";
 
 /**
  * Notifications internes persistées, scopées par établissement.
@@ -125,6 +126,18 @@ export async function notifyResultsPublished(input: {
     title: `Résultats publiés — ${input.periodName}`,
     body: "Les résultats et bulletins de la période sont disponibles.",
     link: "/parent",
+  }).then(async (n) => {
+    await enqueueUserEmails({
+      schoolId: input.schoolId,
+      userIds: [...userIds],
+      code: "RESULTS_PUBLISHED",
+      vars: {
+        subject: `Résultats publiés — ${input.periodName}`,
+        body: "Les résultats et bulletins de la période sont disponibles.",
+      },
+      dedupKey: `results:${input.schoolId}:${input.classroomId}:${input.periodName}`,
+    });
+    return n;
   });
 }
 
@@ -134,12 +147,20 @@ export async function notifyAbsenceUnjustified(input: {
   date: Date;
 }) {
   const ids = await accountUserIdsForStudent(input.schoolId, input.studentId);
+  const body = `Une absence a été enregistrée le ${input.date.toLocaleDateString("fr-FR")}.`;
+  await enqueueUserEmails({
+    schoolId: input.schoolId,
+    userIds: ids,
+    code: "ABSENCE",
+    vars: { body },
+    dedupKey: `absence:${input.studentId}:${input.date.toISOString().slice(0, 10)}`,
+  });
   return notifyUsers({
     schoolId: input.schoolId,
     userIds: ids,
     type: "ABSENCE_UNJUSTIFIED",
     title: "Absence non justifiée",
-    body: `Une absence a été enregistrée le ${input.date.toLocaleDateString("fr-FR")}.`,
+    body,
     link: "/parent",
   });
 }
@@ -150,12 +171,20 @@ export async function notifyLateness(input: {
   date: Date;
 }) {
   const ids = await accountUserIdsForStudent(input.schoolId, input.studentId);
+  const body = `Un retard a été enregistré le ${input.date.toLocaleDateString("fr-FR")}.`;
+  await enqueueUserEmails({
+    schoolId: input.schoolId,
+    userIds: ids,
+    code: "LATENESS",
+    vars: { body },
+    dedupKey: `late:${input.studentId}:${input.date.toISOString().slice(0, 10)}`,
+  });
   return notifyUsers({
     schoolId: input.schoolId,
     userIds: ids,
     type: "LATENESS",
     title: "Retard enregistré",
-    body: `Un retard a été enregistré le ${input.date.toLocaleDateString("fr-FR")}.`,
+    body,
     link: "/parent",
   });
 }

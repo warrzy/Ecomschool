@@ -198,6 +198,12 @@ export async function sendMessage(
         dedupKey: `msg:${m.id}:${ch}:${r.userId ?? r.guardianId}`,
         subject: m.subject,
         body: m.body,
+        html: ch === "EMAIL"
+          ? (await import("@/lib/services/comm/email/templates")).renderBuiltin("ADMIN_MESSAGE", {
+              subject: m.subject,
+              body: m.body,
+            })?.html
+          : undefined,
       });
       if (id) queued++;
     }

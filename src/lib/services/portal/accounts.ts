@@ -93,6 +93,17 @@ async function createInvitedUser(
       },
       select: { id: true },
     });
+    try {
+      const { enqueueJob } = await import("@/lib/services/comm/queue");
+      await enqueueJob({
+        type: "delivery.account_invite",
+        schoolId: ctx.schoolId,
+        payload: { userId: user.id, email, token },
+        dedupKey: `invite:${user.id}`,
+      });
+    } catch {
+      /* la messagerie ne bloque pas la création du compte */
+    }
     return { ok: true, result: { userId: user.id, token } };
   } catch {
     return { ok: false, error: "CREATE_FAILED" };

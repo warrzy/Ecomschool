@@ -499,6 +499,30 @@ export async function recordPayment(
         receiptNumber: payment.receiptNumber,
       },
     });
+    try {
+      const { enqueueUserEmails } = await import("@/lib/services/comm/email/enqueue");
+      const links = await prisma.studentGuardian.findMany({
+        where: { schoolId: ctx.schoolId, studentId: input.studentId },
+        select: { guardian: { select: { user: { select: { id: true, status: true } } } } },
+      });
+      const studentUser = await prisma.student.findFirst({
+        where: { id: input.studentId, schoolId: ctx.schoolId },
+        select: { user: { select: { id: true, status: true } } },
+      });
+      const userIds = links
+        .map((l) => l.guardian.user)
+        .concat(studentUser?.user ? [studentUser.user] : [])
+        .flatMap((u) => (u && u.status === "ACTIVE" ? [u.id] : []));
+      await enqueueUserEmails({
+        schoolId: ctx.schoolId,
+        userIds,
+        code: "RECEIPT",
+        vars: { receipt: payment.receiptNumber ?? "", amount: String(input.amount) },
+        dedupKey: `receipt:${payment.id}`,
+      });
+    } catch {
+      /* le reçu métier est déjà enregistré */
+    }
     return { ok: true, result: { id: payment.id, receiptNumber: payment.receiptNumber! } };
   } catch (e) {
     if ((e as Error)?.message === "OVERPAYMENT") {
@@ -891,6 +915,14 @@ export async function remindUnpaid(
     title: "Rappel de paiement",
     body: input.note.trim(),
     link: "/parent?tab=finances",
+  });
+  const { enqueueUserEmails } = await import("@/lib/services/comm/email/enqueue");
+  await enqueueUserEmails({
+    schoolId: ctx.schoolId,
+    userIds,
+    code: "UNPAID",
+    vars: { body: input.note.trim() },
+    dedupKey: `unpaid:${input.studentId}:${input.installmentId ?? "all"}:${new Date().toISOString().slice(0, 10)}`,
   });
   await logAudit({
     actorId: ctx.userId,

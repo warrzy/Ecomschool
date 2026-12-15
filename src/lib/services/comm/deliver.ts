@@ -16,6 +16,7 @@ export async function createDelivery(input: {
   subject?: string;
   body: string;
   templateName?: string;
+  html?: string;
 }) {
   try {
     const d = await prisma.messageDelivery.create({
@@ -40,6 +41,7 @@ export async function createDelivery(input: {
           deliveryId: d.id,
           subject: input.subject ?? null,
           body: input.body,
+          html: input.html ?? null,
           templateName: input.templateName ?? null,
         } as never,
       },
@@ -103,6 +105,7 @@ async function updateDelivery(
 export async function processDelivery(deliveryId: string, content: {
   subject?: string | null;
   body: string;
+  html?: string | null;
   templateName?: string | null;
 }) {
   const d = await prisma.messageDelivery.findUnique({ where: { id: deliveryId } });
@@ -163,6 +166,7 @@ export async function processDelivery(deliveryId: string, content: {
     to: address,
     subject: content.subject ?? undefined,
     body: content.body,
+    html: content.html ?? undefined,
     templateName: content.templateName ?? undefined,
   });
 
@@ -173,6 +177,14 @@ export async function processDelivery(deliveryId: string, content: {
       providerRef: res.providerRef,
       costUnits: res.costUnits,
     });
+    return;
+  }
+  if (res.error === "SANDBOX_BLOCKED") {
+    await updateDelivery(d.id, { status: "BLOCKED", lastError: res.error });
+    return;
+  }
+  if (res.error === "DISABLED") {
+    await updateDelivery(d.id, { status: "SKIPPED", lastError: res.error });
     return;
   }
   if (res.retryable) {

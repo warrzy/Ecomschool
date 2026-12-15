@@ -37,6 +37,7 @@ export const platformNav: NavItem[] = [
   { label: "Abonnements", href: "/platform/subscriptions", permission: "platform.subscriptions.read", icon: I.refresh },
   { label: "Factures", href: "/platform/invoices", permission: "platform.invoices.read", icon: I.file },
   { label: "Supervision", href: "/platform/monitoring", permission: "platform.monitoring.read", icon: I.activity },
+  { label: "Messagerie", href: "/platform/messaging", permission: "platform.monitoring.read", icon: I.inbox },
   { label: "Automatisations", href: "/platform/automations", permission: "platform.monitoring.read", icon: I.zap },
   { label: "Audit", href: "/platform/audit", permission: "platform.audit.read", icon: I.search },
   { label: "Assistance", href: "/platform/support", permission: "platform.support.access", icon: I.buoy },
