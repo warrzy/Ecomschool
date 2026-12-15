@@ -214,6 +214,13 @@ ok "base témoin créée" "$G" "1"
 grep -q dropdb "$ROOT/pgadmin.log" 2>/dev/null && G=1 || G=0
 ok "base témoin nettoyée" "$G" "1"
 
+echo "=== restore-verify : base absente et CREATEDB refusé ==="
+: > "$ROOT/pgadmin.log"
+CREATEDB_FAIL=1 PSQL_SELECT1_FAIL=1 bash $S/restore-verify.sh "$DUMP" >"$ROOT/rv-miss.log" 2>&1
+ok "refus sans CREATEDB" "$?" "1"
+grep -q "n'a pas CREATEDB" "$ROOT/rv-miss.log" && G=1 || G=0
+ok "message base témoin absente" "$G" "1"
+
 echo "=== monitor : tout sain ==="
 DEAD_COUNT=0 bash $S/monitor.sh --dry-run >"$ROOT/mon.log" 2>&1
 ok "monitor sain rc" "$?" "0"

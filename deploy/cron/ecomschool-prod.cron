@@ -15,4 +15,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 # Vérification de restauration hebdomadaire (dimanche 04:20, base témoin isolée
 # ecomschool_prod_verify — distincte de la témoin preprod).
+# La base doit avoir été créée (ensure-verify-db.sh ou create-prod-resources.sh) :
+# le rôle ecomschool_prod_app n'a pas CREATEDB, createdb sous l'utilisateur
+# Unix deploy ne peut pas la créer.
 20 4 * * 0 deploy env APP_ROOT=/var/www/ecomschool-prod ECOMSCHOOL_DB_NAME=ecomschool_prod ECOMSCHOOL_BACKUP_DIR=/var/backups/ecomschool-prod ECOMSCHOOL_LOG_DIR=/var/log/ecomschool-prod RESTORE_VERIFY_DB=ecomschool_prod_verify bash /var/www/ecomschool-prod/current/deploy/scripts/restore-verify-run.sh >> /var/log/ecomschool-prod/restore-verify.log 2>&1

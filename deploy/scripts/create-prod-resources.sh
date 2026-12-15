@@ -10,6 +10,7 @@
 #   2. Rôle PostgreSQL ecomschool_prod_app (LOGIN, mot de passe généré —
 #      aucun CREATEDB/CREATerole/superuser)
 #   3. Base ecomschool_prod OWNER ecomschool_prod_app
+#   3b. Base témoin ecomschool_prod_verify (même owner, jamais l'app)
 #   4. Mot de passe injecté dans shared/.env (jamais affiché)
 #
 # Refuse de tourner si la base existe avec un autre propriétaire.
@@ -61,6 +62,20 @@ grep -q "ecomschool_prod_app:$PW@" "$ENV_FILE" \
   || { echo "ERREUR : DATABASE_URL non mise à jour"; exit 1; }
 chmod 600 "$ENV_FILE"
 
+# -- 5. Base témoin (restauration hebdomadaire, jamais la base active) -----
+VDB=ecomschool_prod_verify
+VROW=$(su - postgres -c "psql -tAc \"SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='$VDB'\"")
+VROW=$(printf '%s' "$VROW" | tr -d '[:space:]')
+if [ -z "$VROW" ]; then
+  su - postgres -c "psql -c \"CREATE DATABASE $VDB OWNER $ROLE\""
+  echo "OK   base témoin $VDB créée (owner $ROLE)"
+elif [ "$VROW" = "$ROLE" ]; then
+  echo "OK   base témoin $VDB déjà présente (owner $ROLE) — inchangée"
+else
+  echo "REFUS : $VDB existe avec owner '$VROW' ≠ $ROLE — aucune action."
+  exit 1
+fi
+
 echo
-echo "Ressources prod prêtes : $DB / $ROLE / backups / logs."
+echo "Ressources prod prêtes : $DB / $ROLE / témoin $VDB / backups / logs."
 echo "Suite (user deploy) : bash deploy/scripts/deploy.sh avec APP_ROOT=$APP_ROOT PM2_APP=ecomschool-prod"
