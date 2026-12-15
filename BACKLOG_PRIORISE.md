@@ -4,9 +4,17 @@ Date : 15 décembre 2026 (Europe/Paris).
 Source : audit de `main` `147a859`, écart production / préproduction, CI du 15 décembre 2026.
 Historique : `BACKLOG_PRIORISE.md` du 14 novembre 2026 sur `cursor/audit-global-ecom-school-d898`. Les tickets de cet historique qui sont réalisés dans `main` sont marqués faits. Les autres restent ouverts seulement s’ils ont été revus.
 
+## Fait le 15 décembre 2026 au soir (PR #8, `752962f`)
+
+- AUD-101 `cross-spawn` 7.1.2.
+- AUD-102 `effect` 3.22.6 sous `@prisma/config`, Prisma reste en 7.10.1.
+- AUD-103 `unzipper` 0.12.5 sous ExcelJS 4.4.0, Excel rejoué.
+- AUD-104 `next typegen` et Postgres de build dans la CI. La PR #6 est fermée, son diff est dans `main`.
+- Audit production : 0 critique, 0 haute. 7 modérées restent ouvertes (AUD-115 pour Next).
+
 ## Fait depuis novembre, dans `main`
 
-- CI créée (job encore rouge).
+- CI créée. Le job `check` est vert sur `752962f` pour le seuil high. Les modérées ne le bloquent pas.
 - i18n P0 fusionnée (PR #3, #4).
 - Rôle `BURSAR` créé par le bootstrap.
 - Rôle `HR_MANAGER` et permissions `hr.*`, `payroll.*`.
@@ -19,10 +27,6 @@ Historique : `BACKLOG_PRIORISE.md` du 14 novembre 2026 sur `cursor/audit-global-
 
 | Id | Sujet | Preuve | Suite |
 | --- | --- | --- | --- |
-| AUD-101 | `cross-spawn` 7.0.6 critique | `npm audit`, GHSA Windows | override `7.1.2` |
-| AUD-102 | `effect` 3.20.0 haute via Prisma 7.10.1 | GHSA-7589-6fvf-x4pw | override `3.22.6`, sinon mesure compensatoire documentée |
-| AUD-103 | `unzipper` 0.10.14 haute via ExcelJS 4.4.0 | GHSA-2756-j7rr-9464 | override `0.12.5`, rejouer Excel |
-| AUD-104 | CI stoppée avant typecheck | runs PR #5, #6 et `main` | embarquer le typegen de la PR #6 dans le correctif |
 | AUD-105 | SHA prod et préprod inconnus | routes 404 contre 200 | commandes SSH en lecture seule |
 | AUD-106 | Recettes CG et RH hors CI | `ci.yml` ne lance que H12 | les ajouter sur base de service |
 

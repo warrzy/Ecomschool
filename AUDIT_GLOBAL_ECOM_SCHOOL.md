@@ -27,9 +27,9 @@ Aucun code applicatif n’a été modifié. Aucune base active n’a été écri
 
 **Déployé.** Production : scolarité, finance scolaire, caisse, comptabilité historique, documents administratifs. Production : les routes RH, paie, états, tiers, immobilisations et rapprochement répondent 404. Préproduction : ces routes répondent 200. SHA des deux releases inconnus. Voir `AUDIT_INFRASTRUCTURE_PRODUCTION.md`.
 
-**Risques de sécurité qui restent.** CI rouge : 1 critique (`cross-spawn` 7.0.6) et 5 hautes (`effect` 3.20.0 via Prisma 7, `unzipper` 0.10.14 via ExcelJS), plus 7 modérées dont Next 16.4.x. Écart de version entre production et préproduction. Secrets SMTP et de paiement absents du dépôt, présence sur le VPS non lue. Paiements LIVE et envois réels doivent rester coupés. Voir `AUDIT_SECURITE_DEPENDANCES.md`.
+**Risques de sécurité qui restent.** Depuis la PR #8 (`752962f`) : 0 critique et 0 haute. 7 modérées restent visibles, dont Next.js 16.4.x. L’écart de version entre production et préproduction demeure. Les secrets SMTP et de paiement sont absents du dépôt ; leur présence sur le VPS n’a pas été lue. Les paiements LIVE et les envois réels restent coupés. Le constat d’avant correctif (1 critique, 5 hautes) est conservé dans `AUDIT_SECURITE_DEPENDANCES.md`.
 
-**Correction propre de `npm audit`.** Overrides `cross-spawn@7.1.2`, `effect@3.22.6`, `unzipper@0.12.5`, puis régénération du lockfile et rejeu Prisma, Excel, typecheck. Pas de `--force`. Pas de descente Prisma 6 ni ExcelJS 3. Si `effect@3.22.6` casse `@prisma/config`, documenter et compenser, sans masquer l’avis.
+**Correction de `npm audit`.** Appliquée dans `main` par la PR #8 : overrides `cross-spawn@7.1.2`, `effect@3.22.6`, `unzipper@0.12.5`. Prisma 7.10 et ExcelJS 4.4 inchangés.
 
 **Fusion des PR #5 et #6.** La PR #6 n’ajoute que `next typegen` (et Postgres pour le build) dans la CI. Elle ne corrige pas l’audit, et la CI s’arrête avant le typecheck. Ordre : d’abord une branche de correctif qui contient les overrides et le typegen de la PR #6 ; ensuite mettre à jour la PR #5 sur ce résultat ; fusionner seulement après CI verte et GO ; fast-forward de `develop` sur `main`. Pas de force-push. Pas de suppression de branche.
 

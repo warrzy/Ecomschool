@@ -1,7 +1,20 @@
 # Audit de sécurité des dépendances — ECOM-SCHOOL
 
 Date : 15 décembre 2026 (Europe/Paris).
-Arbre : `main` `147a859`, `npm ci --ignore-scripts` puis `npm audit --omit=dev --json` dans une copie de travail locale. Aucun `npm audit fix`, aucun override, aucun commit de lockfile.
+Arbre analysé : `main` `147a859`. Les sections 1 et 2 décrivent cet état, avant correctif.
+
+## Mise à jour — 15 décembre 2026, 18:35 (Europe/Paris)
+
+Le correctif du §3 est dans `main` via la PR #8, commit de fusion `752962f813be67dcd6853fb94504a47c439af785`.
+
+| Paquet | Avant (`147a859`) | Après (`752962f`) |
+| --- | --- | --- |
+| cross-spawn | 7.0.6 | 7.1.2 |
+| effect | 3.20.0 | 3.22.6, override sous `@prisma/config` |
+| unzipper | 0.10.14 | 0.12.5, override sous `exceljs` |
+| prisma / exceljs | 7.10.1 / 4.4.0 | inchangés |
+
+`npm audit --omit=dev` après correctif : 0 critique, 0 haute, 7 modérées, 0 faible. Le seuil `high` passe. Les 7 modérées restent visibles (`next` 16.4.1, `glob`, `archiver`, `archiver-utils`, `zip-stream`, `uuid`, et la chaîne déclarée sur `exceljs`). Ce n’est pas une absence de vulnérabilités. `exceljs` et `unzipper` sont hors bundle Next (`serverExternalPackages`) à cause du `require` optionnel de `@aws-sdk/client-s3` dans unzipper 0.12.5. Le SDK n’est pas installé.
 
 ## 1. Résultat
 

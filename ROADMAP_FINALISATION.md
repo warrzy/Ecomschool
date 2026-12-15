@@ -3,7 +3,7 @@
 Date : 15 décembre 2026 (Europe/Paris).
 Les lots suivent les constats de l’audit, pas seulement l’ordre envisagé au départ. La charge est décrite par les fichiers et le risque, pas par un calendrier.
 
-Aucun de ces lots n’est commencé par cette reprise. Les plans A et B attendent un GO.
+Le plan A (correctif et typegen) est fusionné dans `main` le 15 décembre 2026, commit `752962f`. La consolidation documentaire suit. Le plan B attend un GO.
 
 ## Plan A — Correction de sécurité et consolidation GitHub
 
