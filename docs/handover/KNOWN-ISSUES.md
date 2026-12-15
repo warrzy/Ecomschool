@@ -4,7 +4,11 @@
 
 ## 1. Blocages actifs (priorité immédiate)
 
-### 1.1 CI rouge sur `main`, PR #5 et PR #6 : `npm audit --audit-level=high --omit=dev`
+### 1.1 CI et `npm audit` — levé pour le seuil high le 15/12/2026
+
+Le blocage ci-dessous était vrai sur `main` `147a859`. Il est levé par la PR #8, fusionnée dans `752962f` : `cross-spawn@7.1.2`, `effect@3.22.6`, `unzipper@0.12.5`, Prisma 7.10 et ExcelJS 4.4 conservés, `next typegen` repris de la PR #6 (fermée). La CI de cette PR est verte sur le seuil `--audit-level=high`. Il reste 7 vulnérabilités modérées, dont Next.js 16.4.x. Elles ne sont pas masquées.
+
+### 1.1 bis — Constat d'origine, conservé
 - **Constat vérifié** : les jobs `Recette base isolee`, `Migrations sur base neuve` et `Devin Review` sont **verts** sur PR #5 et PR #6. En revanche, le job `check` (`Typecheck, lint, build`) échoue **dès l'étape `npm audit --audit-level=high --omit=dev`** (exit code 1) avant même d'atteindre `prisma generate` / `next typegen` / `typecheck` / `lint` / `build`.
 - **Cause racine exacte** (reproduite localement sur `package-lock.json` de `main`) : **13 vulnérabilités** (7 moderate, **5 high, 1 critical**) en dépendances de production :
   - `critical` — `cross-spawn` (`GHSA-w3gc-668g-rf8f`, corrigeable via `npm audit fix` sans breaking change).
@@ -25,7 +29,7 @@
 
 | Sujet | Gravité | Détail |
 | --- | --- | --- |
-| **Dépendances vulnérables (`prisma`/`effect`, `exceljs`/`unzipper`, `cross-spawn`, `next` moderate)** | **Haute (bloquant CI)** | Bloquant la fusion de PR #6 et PR #5. À résoudre par mise à jour contrôlée (jamais `--force` aveugle). |
+| **Dépendances : high et critical corrigées, 7 modérées restantes** | Moyenne | PR #8 dans `main`. Next.js 16.4.x et la chaîne `glob`/`uuid` d'ExcelJS restent visibles dans `npm audit`. Ne pas utiliser `--force`. |
 | **33 warnings ESLint** | Basse | Variables/imports inutilisés dans `scripts/`, `tools/docs/build.mjs`, `src/app/parent/page.tsx`, `src/lib/services/accounting/engagement.ts` (0 erreur). |
 | **Livrables dérivés `docs/livrables-commerciaux/`** | Basse | Les 5 fichiers sources mis à jour dans `docs/manuels/src/` (report de PR #1) ne sont pas encore ré-empaquetés dans les PDF/DOCX/ZIP binaires (16 Mo) ; `tools/docs/build.mjs` génère des chemins `file:///` absolus. |
 | **Couverture CI manquante** | Moyenne | Aucun job CI pour tests unitaires dédiés, tests d'isolation multi-tenant/RBAC API ou tests E2E Playwright (pourtant `@playwright/test` est installé). |

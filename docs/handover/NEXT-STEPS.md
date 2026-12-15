@@ -6,9 +6,9 @@
 
 ## Prérequis immédiat — Fin de Phase 11 (Déblocage CI & VPS)
 
-1. **Corriger les CVE bloquantes de `npm audit --audit-level=high --omit=dev`** (`cross-spawn`, `effect`/`prisma`, `unzipper`/`exceljs`) sans désactiver le contrôle CI ni casser Prisma 7 / ExcelJS.
-2. **Fusionner [PR #6](https://github.com/warrzy/Ecomschool/pull/6)** (`fix/ci-typegen` → `main`) puis **[PR #5](https://github.com/warrzy/Ecomschool/pull/5)** (architecture + manuels consolidés + dossier `docs/handover/`) dès que la CI est 100 % verte.
-3. **Mettre à jour `develop`** sur le nouveau `main` consolidé.
+1. **CVE high et critical** : faites dans la PR #8 (`752962f`). Sept modérées restent ouvertes.
+2. **PR #6** : fermée, contenu repris dans `main`. **PR #5** : à fusionner une fois sa CI verte après ce merge de `main`.
+3. **Mettre à jour `develop`** sur le nouveau `main` consolidé, en fast-forward, après les fusions documentaires.
 4. **Relever en lecture seule les SHA VPS** (`ecomschool-prod` vs `ecomschool-preprod`), PM2, crons, backups et `restore-verify` (commandes dans `docs/handover/INFRASTRUCTURE.md`).
 5. **Activer la protection de branche sur `main`** (PR obligatoire + CI verte bloquante).
 
@@ -18,7 +18,7 @@
 
 Références : `docs/deployment/smtp-configuration.md`, `docs/architecture/notification-strategy.md`.
 
-- **DNS (bloquant avant envoi réel)** : valider le choix **Option A** (ajout SPF + DKIM Hostinger sur `ecomschool.fr`, en conservant MX LWS) vs **Option B** (sous-domaine dédié ex. `notify.ecomschool.fr`, risque zéro sur le mail existant). Aucune modification DNS sans GO.
+- **DNS (bloquant avant envoi réel)** : l'option retenue à préparer est **B**, sous-domaine `notifications.ecomschool.fr`, sans toucher au MX ni au SPF de l'apex. L'option C (SMTP LWS) reste l'alternative. Aucune modification DNS sans GO.
 - **Abstraction `EmailTransport`** sous `src/lib/services/comm/email/` :
   - Connecteur `HostingerSmtpTransport` (Nodemailer, TLS/465 ou STARTTLS/587, timeout, pool borné).
   - Connecteur `MailpitTransport` pour dev/test local.
