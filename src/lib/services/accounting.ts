@@ -56,6 +56,9 @@ export const SYSCOHADA_STARTER = {
     { code: "585", name: "Virements de fonds (Mobile Money)", classNumber: 5 },
     { code: "605", name: "Autres achats", classNumber: 6 },
     { code: "681", name: "Dotations aux amortissements", classNumber: 6 },
+    // Valeur nette comptable lors d'une sortie d'immobilisation.
+    // Le moteur refuse une sortie à VNC > 0 sans l'un des comptes 81, 812, 816, 654 ou 675.
+    { code: "81", name: "Valeurs comptables des cessions d'immobilisations", classNumber: 8 },
     { code: "62", name: "Services extérieurs", classNumber: 6 },
     { code: "66", name: "Charges de personnel", classNumber: 6 },
     { code: "701", name: "Ventes de marchandises", classNumber: 7 },

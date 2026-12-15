@@ -1,7 +1,7 @@
 /** Recette CG-6 — à-nouveaux + bascule ACCRUAL sur base ISOLÉE. */
 import "dotenv/config";
 import { prisma } from "@/lib/db/prisma";
-import { installStarterPlan, openExercise, closeExercise, createManualEntry, trialBalance } from "@/lib/services/accounting";
+import { installStarterPlan, openExercise, closeExercise, createManualEntry, trialBalance, generateEntries } from "@/lib/services/accounting";
 import { carryForward, migrateToAccrual } from "@/lib/services/accounting/closing";
 
 let pass = 0, fail = 0;
@@ -75,8 +75,15 @@ async function main() {
   check("rejeu bascule refusé", !mig2.ok && mig2.error === "ALREADY_ACCRUAL");
   const nMig = await prisma.accountingEntry.count({ where: { schoolId: A.id, sourceType: "MIGRATION_ACCRUAL" } });
   check("1 seule OD de bascule", nMig === 1);
+  // L'encaissement de 20 000 validé dans la période n'a pas encore d'écriture
+  // PAYMENT. La bascule ne comptabilise que la créance résiduelle. La clôture
+  // doit rester bloquée (UNPOSTED_OPERATIONS), puis passer une fois l'écriture générée.
+  const blocked = await closeExercise(ctx, exC.result.id);
+  check("clôture refusée tant que l'encaissement n'est pas comptabilisé", !blocked.ok && blocked.error === "UNPOSTED_OPERATIONS");
+  const gen = await generateEntries(ctx);
+  check("encaissement comptabilisé", gen.ok === true && gen.result.payments >= 1);
   const closed = await closeExercise(ctx, exC.result.id);
-  check("clôture OK (pas de paie → pas de garde)", closed.ok === true);
+  check("clôture OK après comptabilisation, sans paie bloquante", closed.ok === true);
 
   console.log(`\n=== CG-6 recette : ${pass} PASS, ${fail} FAIL ===`);
   process.exit(fail ? 1 : 0);

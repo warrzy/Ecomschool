@@ -54,8 +54,12 @@ async function main() {
   check("hors exercice → NO_OPEN_EXERCISE explicite", !r3.ok && r3.error === "NO_OPEN_EXERCISE");
 
   console.log("== Sortie & balance ==");
-  const d = await disposeAsset(ctx, a.ok ? a.result.id : "", "SCRAPPED");
-  check("sortie SCRAPPED", d.ok === true);
+  // La sortie est un fait de l'exercice ouvert (2025-09-01 → 2026-08-31),
+  // pas la date du jour. Une date hors exercice doit rester refusée.
+  const outside = await disposeAsset(ctx, a.ok ? a.result.id : "", "SCRAPPED", { disposedAt: new Date("2026-12-15") });
+  check("sortie hors exercice → NO_OPEN_EXERCISE", !outside.ok && outside.error === "NO_OPEN_EXERCISE");
+  const d = await disposeAsset(ctx, a.ok ? a.result.id : "", "SCRAPPED", { disposedAt: new Date("2026-06-15") });
+  check("sortie SCRAPPED dans l'exercice", d.ok === true);
   const r4 = await runDepreciation(ctx, 2025, 12);
   check("sortie → plus de dotation", r4.ok === true && r4.result.posted === 0);
   const tb = await trialBalance(ctx, exId);
